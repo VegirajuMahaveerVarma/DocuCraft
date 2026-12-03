@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../../app/theme/app_colors.dart';
 import '../../shared/widgets/section_heading.dart';
+import '../scanner/scanner_screen.dart';
 
 class HomeScreen extends StatelessWidget {
   const HomeScreen({super.key});
@@ -68,7 +69,11 @@ class HomeScreen extends StatelessWidget {
                   icon: Icons.document_scanner_rounded,
                   tint: AppColors.scanTint,
                   iconColor: AppColors.primary,
-                  onTap: () => _showComingSoon(context, 'Document scanner'),
+                  onTap: () => Navigator.of(context).push(
+                    MaterialPageRoute<void>(
+                      builder: (_) => const ScannerScreen(),
+                    ),
+                  ),
                 ),
                 const SizedBox(height: 12),
                 Row(
