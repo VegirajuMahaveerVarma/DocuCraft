@@ -80,7 +80,6 @@ class LocalDocumentStore {
 
   Future<List<LocalDocument>> importFiles() async {
     final picked = await FilePicker.pickFiles(
-      allowMultiple: true,
       type: FileType.custom,
       allowedExtensions: ['pdf', 'png', 'jpg', 'jpeg', 'webp', 'doc', 'docx', 'txt'],
     );
