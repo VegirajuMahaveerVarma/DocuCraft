@@ -10,6 +10,12 @@ void main() {
 
     expect(find.text('DocuCraft'), findsOneWidget);
     expect(find.text('Scan document'), findsOneWidget);
+
+    await tester.scrollUntilVisible(
+      find.text('Recent documents'),
+      400,
+      scrollable: find.byType(Scrollable).first,
+    );
     expect(find.text('Recent documents'), findsOneWidget);
   });
 }
