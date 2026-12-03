@@ -17,6 +17,8 @@ class _DocumentsScreenState extends State<DocumentsScreen> {
   final _store = LocalDocumentStore();
   final _searchController = TextEditingController();
   List<LocalDocument> _documents = [];
+  List<String> _folders = ['Unfiled'];
+  String _folder = 'All folders';
   String _filter = 'All files';
   String _sort = 'Newest';
   bool _loading = true;
@@ -38,9 +40,11 @@ class _DocumentsScreenState extends State<DocumentsScreen> {
   Future<void> _loadDocuments() async {
     try {
       final documents = await _store.loadDocuments();
+      final folders = await _store.loadFolders();
       if (!mounted) return;
       setState(() {
         _documents = documents;
+        _folders = folders;
         _loading = false;
         _error = null;
       });
@@ -139,6 +143,44 @@ class _DocumentsScreenState extends State<DocumentsScreen> {
     }
   }
 
+
+  Future<void> _toggleFavorite(LocalDocument document) async {
+    final docs = await _store.toggleFavorite(document);
+    if (mounted) setState(() => _documents = docs);
+  }
+
+  Future<void> _moveToFolder(LocalDocument document) async {
+    final controller = TextEditingController(text: document.folder);
+    final folder = await showDialog<String>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        title: const Text('Move to folder'),
+        content: TextField(
+          controller: controller,
+          autofocus: true,
+          decoration: const InputDecoration(
+            labelText: 'Folder name',
+            hintText: 'Work, Study, Personal…',
+          ),
+        ),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(dialogContext), child: const Text('Cancel')),
+          FilledButton(onPressed: () => Navigator.pop(dialogContext, controller.text.trim()), child: const Text('Move')),
+        ],
+      ),
+    );
+    controller.dispose();
+    if (folder == null || folder.isEmpty) return;
+    final docs = await _store.moveToFolder(document, folder);
+    final folders = await _store.loadFolders();
+    if (mounted) {
+      setState(() {
+        _documents = docs;
+        _folders = folders;
+      });
+    }
+  }
+
   Future<void> _importDocuments() async {
     if (_importing) return;
     setState(() {
@@ -147,8 +189,9 @@ class _DocumentsScreenState extends State<DocumentsScreen> {
     });
     try {
       final documents = await _store.importFiles();
+      final folders = await _store.loadFolders();
       if (!mounted) return;
-      setState(() => _documents = documents);
+      setState(() { _documents = documents; _folders = folders; });
       if (documents.isNotEmpty) {
         ScaffoldMessenger.of(context).showSnackBar(
           const SnackBar(content: Text('Files added to your DocuCraft library.')),
@@ -169,9 +212,11 @@ class _DocumentsScreenState extends State<DocumentsScreen> {
       final matchesFilter = switch (_filter) {
         'PDFs' => document.extension == 'pdf',
         'Images' => ['jpg', 'jpeg', 'png', 'webp'].contains(document.extension),
+        'Favorites' => document.isFavorite,
         _ => true,
       };
-      return matchesQuery && matchesFilter;
+      final matchesFolder = _folder == 'All folders' || document.folder == _folder;
+      return matchesQuery && matchesFilter && matchesFolder;
     }).toList()
       ..sort((a, b) {
         if (_sort == 'Name') {
@@ -287,8 +332,29 @@ class _DocumentsScreenState extends State<DocumentsScreen> {
                   selected: _filter == 'Images',
                   onTap: () => setState(() => _filter = 'Images'),
                 ),
+                _FilterChip(
+                  label: 'Favorites',
+                  selected: _filter == 'Favorites',
+                  onTap: () => setState(() => _filter = 'Favorites'),
+                ),
               ],
             ),
+            if (_folders.isNotEmpty) ...[
+              const SizedBox(height: 8),
+              DropdownButtonFormField<String>(
+                initialValue: _folder,
+                decoration: const InputDecoration(
+                  labelText: 'Folder',
+                  isDense: true,
+                  border: OutlineInputBorder(),
+                ),
+                items: [
+                  const DropdownMenuItem(value: 'All folders', child: Text('All folders')),
+                  ..._folders.map((folder) => DropdownMenuItem(value: folder, child: Text(folder))),
+                ],
+                onChanged: (value) => setState(() => _folder = value ?? 'All folders'),
+              ),
+            ],
             Align(
               alignment: Alignment.centerRight,
               child: PopupMenuButton<String>(
@@ -330,6 +396,8 @@ class _DocumentsScreenState extends State<DocumentsScreen> {
                               onDelete: () => _deleteDocument(document),
                               onShare: () => _shareDocument(document),
                               onDetails: () => _showDetails(document),
+                              onFavorite: () => _toggleFavorite(document),
+                              onMoveToFolder: () => _moveToFolder(document),
                             );
                           },
                         ),
@@ -429,7 +497,7 @@ class _EmptyLibrary extends StatelessWidget {
 }
 
 class _DocumentTile extends StatelessWidget {
-  const _DocumentTile({required this.document, required this.onTap, required this.onRename, required this.onDelete, required this.onShare, required this.onDetails});
+  const _DocumentTile({required this.document, required this.onTap, required this.onRename, required this.onDelete, required this.onShare, required this.onDetails, required this.onFavorite, required this.onMoveToFolder});
 
   final LocalDocument document;
   final VoidCallback onTap;
@@ -437,6 +505,8 @@ class _DocumentTile extends StatelessWidget {
   final VoidCallback onDelete;
   final VoidCallback onShare;
   final VoidCallback onDetails;
+  final VoidCallback onFavorite;
+  final VoidCallback onMoveToFolder;
 
   @override
   Widget build(BuildContext context) {
@@ -489,7 +559,7 @@ class _DocumentTile extends StatelessWidget {
                     ),
                     const SizedBox(height: 4),
                     Text(
-                      '${document.extension.toUpperCase()}  •  $size',
+                      '${document.extension.toUpperCase()}  •  $size  •  ${document.folder}',
                       style: Theme.of(context).textTheme.bodySmall?.copyWith(
                             color: AppColors.mutedInk,
                           ),
@@ -497,6 +567,11 @@ class _DocumentTile extends StatelessWidget {
                   ],
                 ),
               ),
+              if (document.isFavorite)
+                const Padding(
+                  padding: EdgeInsets.only(right: 2),
+                  child: Icon(Icons.star_rounded, color: Color(0xFFE0A126), size: 19),
+                ),
               PopupMenuButton<String>(
                 tooltip: 'Document actions',
                 onSelected: (action) {
@@ -504,9 +579,13 @@ class _DocumentTile extends StatelessWidget {
                   if (action == 'delete') onDelete();
                   if (action == 'share') onShare();
                   if (action == 'details') onDetails();
+                  if (action == 'favorite') onFavorite();
+                  if (action == 'folder') onMoveToFolder();
                 },
-                itemBuilder: (context) => const [
-                  PopupMenuItem(value: 'rename', child: Text('Rename')),
+                itemBuilder: (context) => [
+                  PopupMenuItem(value: 'favorite', child: Text(document.isFavorite ? 'Remove favorite' : 'Add to favorites')),
+                  const PopupMenuItem(value: 'folder', child: Text('Move to folder')),
+                  const PopupMenuItem(value: 'rename', child: Text('Rename')),
                   PopupMenuItem(value: 'share', child: Text('Share')),
                   PopupMenuItem(value: 'details', child: Text('Details')),
                   PopupMenuItem(value: 'delete', child: Text('Delete')),
