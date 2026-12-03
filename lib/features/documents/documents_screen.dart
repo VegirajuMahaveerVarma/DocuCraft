@@ -4,6 +4,7 @@ import 'package:share_plus/share_plus.dart';
 
 import '../../app/theme/app_colors.dart';
 import 'data/local_document_store.dart';
+import 'presentation/pdf_viewer_screen.dart';
 
 class DocumentsScreen extends StatefulWidget {
   const DocumentsScreen({super.key});
@@ -53,6 +54,17 @@ class _DocumentsScreenState extends State<DocumentsScreen> {
   }
 
   Future<void> _openDocument(LocalDocument document) async {
+    if (document.extension == 'pdf') {
+      await Navigator.of(context).push(
+        MaterialPageRoute<void>(
+          builder: (_) => PdfViewerScreen(
+            path: document.path,
+            title: document.name,
+          ),
+        ),
+      );
+      return;
+    }
     try {
       final result = await OpenFilex.open(document.path);
       if (!mounted || result.type == ResultType.done) return;
