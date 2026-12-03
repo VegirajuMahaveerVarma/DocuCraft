@@ -235,6 +235,7 @@ class LocalDocumentStore {
     final documents = await loadDocuments();
     final updated = documents.where((item) => item.id != document.id).toList();
     await _saveIndex(updated);
+    await _recordActivity('Deleted document', document.name);
     return updated;
   }
 
