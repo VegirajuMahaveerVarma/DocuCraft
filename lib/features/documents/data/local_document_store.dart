@@ -115,6 +115,60 @@ class LocalDocumentStore {
     return documents;
   }
 
+  Future<List<LocalDocument>> renameDocument(
+    LocalDocument document,
+    String newName,
+  ) async {
+    final trimmedName = newName.trim();
+    if (trimmedName.isEmpty) {
+      throw ArgumentError.value(newName, 'newName', 'Name cannot be empty.');
+    }
+    if (trimmedName.contains('/') || trimmedName.contains(r'\\')) {
+      throw ArgumentError.value(newName, 'newName', 'Name cannot contain path separators.');
+    }
+
+    final extensionSuffix = document.extension.isEmpty
+        ? ''
+        : '.${document.extension}';
+    final baseName = trimmedName.toLowerCase().endsWith(extensionSuffix)
+        ? trimmedName
+        : '$trimmedName$extensionSuffix';
+    final safeName = baseName.replaceAll(RegExp(r'[^a-zA-Z0-9._-]'), '_');
+    final source = File(document.path);
+    final target = File('${source.parent.path}/${document.id}_$safeName');
+    if (await target.exists()) {
+      throw FileSystemException('A file with that name already exists.');
+    }
+    await source.rename(target.path);
+
+    final documents = await loadDocuments();
+    final updated = documents
+        .map((item) => item.id == document.id
+            ? LocalDocument(
+                id: item.id,
+                name: baseName,
+                path: target.path,
+                extension: item.extension,
+                sizeBytes: item.sizeBytes,
+                importedAt: item.importedAt,
+              )
+            : item)
+        .toList();
+    await _saveIndex(updated);
+    return updated;
+  }
+
+  Future<List<LocalDocument>> deleteDocument(LocalDocument document) async {
+    final file = File(document.path);
+    if (await file.exists()) {
+      await file.delete();
+    }
+    final documents = await loadDocuments();
+    final updated = documents.where((item) => item.id != document.id).toList();
+    await _saveIndex(updated);
+    return updated;
+  }
+
   Future<void> _saveIndex(List<LocalDocument> documents) async {
     final index = await _indexFile();
     await index.writeAsString(
