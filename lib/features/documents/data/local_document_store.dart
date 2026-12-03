@@ -79,17 +79,18 @@ class LocalDocumentStore {
   }
 
   Future<List<LocalDocument>> importFiles() async {
-    final picked = await FilePicker.pickFiles(
+    final result = await FilePicker.pickFiles(
+      allowMultiple: true,
       type: FileType.custom,
       allowedExtensions: ['pdf', 'png', 'jpg', 'jpeg', 'webp', 'doc', 'docx', 'txt'],
     );
-    if (picked.isEmpty) return loadDocuments();
+    if (result == null || result.files.isEmpty) return loadDocuments();
 
     final directory = await _documentsDirectory();
     final documents = await loadDocuments();
     final now = DateTime.now();
-    for (var index = 0; index < picked.length; index++) {
-      final file = picked[index];
+    for (var index = 0; index < result.files.length; index++) {
+      final file = result.files[index];
       final bytes = await file.readAsBytes();
       final safeName = file.name.replaceAll(RegExp(r'[^a-zA-Z0-9._-]'), '_');
       final id = '${now.microsecondsSinceEpoch}_$index';
