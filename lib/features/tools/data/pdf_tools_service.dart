@@ -50,7 +50,6 @@ class PdfToolsService {
           style: const PdfWatermarkStyle(
             fontSize: 10,
             opacity: 0.8,
-            rotation: 0,
           ),
           position: const PdfWatermarkPosition.corner(PdfCorner.bottomRight),
         );
