@@ -1,61 +1,188 @@
 import 'package:flutter/material.dart';
 
 import '../../app/theme/app_colors.dart';
+import 'data/local_document_store.dart';
 
-class DocumentsScreen extends StatelessWidget {
+class DocumentsScreen extends StatefulWidget {
   const DocumentsScreen({super.key});
 
   @override
+  State<DocumentsScreen> createState() => _DocumentsScreenState();
+}
+
+class _DocumentsScreenState extends State<DocumentsScreen> {
+  final _store = LocalDocumentStore();
+  final _searchController = TextEditingController();
+  List<LocalDocument> _documents = [];
+  String _filter = 'All files';
+  bool _loading = true;
+  bool _importing = false;
+  String? _error;
+
+  @override
+  void initState() {
+    super.initState();
+    _loadDocuments();
+  }
+
+  @override
+  void dispose() {
+    _searchController.dispose();
+    super.dispose();
+  }
+
+  Future<void> _loadDocuments() async {
+    try {
+      final documents = await _store.loadDocuments();
+      if (!mounted) return;
+      setState(() {
+        _documents = documents;
+        _loading = false;
+        _error = null;
+      });
+    } catch (_) {
+      if (!mounted) return;
+      setState(() {
+        _loading = false;
+        _error = 'Could not load your local document library.';
+      });
+    }
+  }
+
+  Future<void> _importDocuments() async {
+    if (_importing) return;
+    setState(() {
+      _importing = true;
+      _error = null;
+    });
+    try {
+      final documents = await _store.importFiles();
+      if (!mounted) return;
+      setState(() => _documents = documents);
+      if (documents.isNotEmpty) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('Files added to your DocuCraft library.')),
+        );
+      }
+    } catch (_) {
+      if (!mounted) return;
+      setState(() => _error = 'Import failed. Please try selecting the files again.');
+    } finally {
+      if (mounted) setState(() => _importing = false);
+    }
+  }
+
+  List<LocalDocument> get _visibleDocuments {
+    final query = _searchController.text.trim().toLowerCase();
+    return _documents.where((document) {
+      final matchesQuery = document.name.toLowerCase().contains(query);
+      final matchesFilter = switch (_filter) {
+        'PDFs' => document.extension == 'pdf',
+        'Images' => ['jpg', 'jpeg', 'png', 'webp'].contains(document.extension),
+        _ => true,
+      };
+      return matchesQuery && matchesFilter;
+    }).toList();
+  }
+
+  @override
   Widget build(BuildContext context) {
+    final visibleDocuments = _visibleDocuments;
     return SafeArea(
       child: Padding(
         padding: const EdgeInsets.fromLTRB(20, 18, 20, 12),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Text('Documents', style: Theme.of(context).textTheme.headlineMedium?.copyWith(fontWeight: FontWeight.w800, letterSpacing: -0.8)),
+            Row(
+              children: [
+                Expanded(
+                  child: Text(
+                    'Documents',
+                    style: Theme.of(context).textTheme.headlineMedium?.copyWith(
+                          fontWeight: FontWeight.w800,
+                          letterSpacing: -0.8,
+                        ),
+                  ),
+                ),
+                IconButton.filledTonal(
+                  tooltip: 'Import files',
+                  onPressed: _importing ? null : _importDocuments,
+                  icon: _importing
+                      ? const SizedBox(
+                          width: 20,
+                          height: 20,
+                          child: CircularProgressIndicator(strokeWidth: 2),
+                        )
+                      : const Icon(Icons.add_rounded),
+                ),
+              ],
+            ),
             const SizedBox(height: 6),
-            Text('Your files, organized your way.', style: Theme.of(context).textTheme.bodyLarge?.copyWith(color: AppColors.mutedInk)),
+            Text(
+              'Your files, organized your way.',
+              style: Theme.of(context).textTheme.bodyLarge?.copyWith(
+                    color: AppColors.mutedInk,
+                  ),
+            ),
             const SizedBox(height: 22),
             TextField(
+              controller: _searchController,
+              onChanged: (_) => setState(() {}),
               decoration: InputDecoration(
                 hintText: 'Search documents',
                 prefixIcon: const Icon(Icons.search_rounded),
                 filled: true,
                 fillColor: Theme.of(context).colorScheme.surface,
-                border: OutlineInputBorder(borderRadius: BorderRadius.circular(16), borderSide: BorderSide.none),
-              ),
-            ),
-            const SizedBox(height: 16),
-            Row(
-              children: [
-                _FilterChip(label: 'All files', selected: true),
-                const SizedBox(width: 8),
-                _FilterChip(label: 'PDFs'),
-                const SizedBox(width: 8),
-                _FilterChip(label: 'Images'),
-              ],
-            ),
-            const Spacer(),
-            Center(
-              child: ConstrainedBox(
-                constraints: const BoxConstraints(maxWidth: 280),
-                child: Column(
-                  children: [
-                    Container(
-                      width: 84, height: 84,
-                      decoration: BoxDecoration(color: AppColors.scanTint, borderRadius: BorderRadius.circular(28)),
-                      child: const Icon(Icons.folder_open_rounded, size: 40, color: AppColors.primary),
-                    ),
-                    const SizedBox(height: 18),
-                    Text('Your library is empty', style: Theme.of(context).textTheme.titleLarge?.copyWith(fontWeight: FontWeight.w800)),
-                    const SizedBox(height: 8),
-                    Text('Imported files and saved scans will be organized here. File importing is coming in the next implementation step.', textAlign: TextAlign.center, style: Theme.of(context).textTheme.bodyMedium?.copyWith(color: AppColors.mutedInk, height: 1.45)),
-                  ],
+                border: OutlineInputBorder(
+                  borderRadius: BorderRadius.circular(16),
+                  borderSide: BorderSide.none,
                 ),
               ),
             ),
-            const Spacer(),
+            const SizedBox(height: 16),
+            Wrap(
+              spacing: 8,
+              children: [
+                _FilterChip(
+                  label: 'All files',
+                  selected: _filter == 'All files',
+                  onTap: () => setState(() => _filter = 'All files'),
+                ),
+                _FilterChip(
+                  label: 'PDFs',
+                  selected: _filter == 'PDFs',
+                  onTap: () => setState(() => _filter = 'PDFs'),
+                ),
+                _FilterChip(
+                  label: 'Images',
+                  selected: _filter == 'Images',
+                  onTap: () => setState(() => _filter = 'Images'),
+                ),
+              ],
+            ),
+            if (_error != null) ...[
+              const SizedBox(height: 14),
+              Text(_error!, style: TextStyle(color: Theme.of(context).colorScheme.error)),
+            ],
+            const SizedBox(height: 16),
+            Expanded(
+              child: _loading
+                  ? const Center(child: CircularProgressIndicator())
+                  : visibleDocuments.isEmpty
+                      ? _EmptyLibrary(
+                          hasDocuments: _documents.isNotEmpty,
+                          onImport: _importDocuments,
+                        )
+                      : ListView.separated(
+                          itemCount: visibleDocuments.length,
+                          separatorBuilder: (_, __) => const SizedBox(height: 10),
+                          itemBuilder: (context, index) {
+                            final document = visibleDocuments[index];
+                            return _DocumentTile(document: document);
+                          },
+                        ),
+            ),
           ],
         ),
       ),
@@ -64,18 +191,154 @@ class DocumentsScreen extends StatelessWidget {
 }
 
 class _FilterChip extends StatelessWidget {
-  const _FilterChip({required this.label, this.selected = false});
+  const _FilterChip({
+    required this.label,
+    required this.selected,
+    required this.onTap,
+  });
+
   final String label;
   final bool selected;
+  final VoidCallback onTap;
 
   @override
-  Widget build(BuildContext context) => Container(
-    padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 9),
-    decoration: BoxDecoration(
-      color: selected ? AppColors.primary : Theme.of(context).colorScheme.surface,
-      borderRadius: BorderRadius.circular(30),
-      border: selected ? null : Border.all(color: AppColors.border),
-    ),
-    child: Text(label, style: Theme.of(context).textTheme.labelLarge?.copyWith(color: selected ? Colors.white : null, fontWeight: FontWeight.w600)),
-  );
+  Widget build(BuildContext context) => ActionChip(
+        label: Text(label),
+        onPressed: onTap,
+        backgroundColor: selected ? AppColors.primary : Theme.of(context).colorScheme.surface,
+        side: BorderSide(color: selected ? AppColors.primary : AppColors.border),
+        labelStyle: Theme.of(context).textTheme.labelLarge?.copyWith(
+              color: selected ? Colors.white : null,
+              fontWeight: FontWeight.w600,
+            ),
+      );
+}
+
+class _EmptyLibrary extends StatelessWidget {
+  const _EmptyLibrary({
+    required this.hasDocuments,
+    required this.onImport,
+  });
+
+  final bool hasDocuments;
+  final VoidCallback onImport;
+
+  @override
+  Widget build(BuildContext context) {
+    return Center(
+      child: ConstrainedBox(
+        constraints: const BoxConstraints(maxWidth: 290),
+        child: Column(
+          mainAxisAlignment: MainAxisAlignment.center,
+          children: [
+            Container(
+              width: 84,
+              height: 84,
+              decoration: BoxDecoration(
+                color: AppColors.scanTint,
+                borderRadius: BorderRadius.circular(28),
+              ),
+              child: const Icon(
+                Icons.folder_open_rounded,
+                size: 40,
+                color: AppColors.primary,
+              ),
+            ),
+            const SizedBox(height: 18),
+            Text(
+              hasDocuments ? 'No matching documents' : 'Your library is empty',
+              style: Theme.of(context).textTheme.titleLarge?.copyWith(
+                    fontWeight: FontWeight.w800,
+                  ),
+            ),
+            const SizedBox(height: 8),
+            Text(
+              hasDocuments
+                  ? 'Try another search or choose a different filter.'
+                  : 'Import PDFs, images and other files. They are copied into DocuCraft’s private app storage.',
+              textAlign: TextAlign.center,
+              style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+                    color: AppColors.mutedInk,
+                    height: 1.45,
+                  ),
+            ),
+            if (!hasDocuments) ...[
+              const SizedBox(height: 18),
+              FilledButton.icon(
+                onPressed: onImport,
+                icon: const Icon(Icons.add_rounded),
+                label: const Text('Import files'),
+              ),
+            ],
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class _DocumentTile extends StatelessWidget {
+  const _DocumentTile({required this.document});
+
+  final LocalDocument document;
+
+  @override
+  Widget build(BuildContext context) {
+    final isPdf = document.extension == 'pdf';
+    final isImage = ['jpg', 'jpeg', 'png', 'webp'].contains(document.extension);
+    final icon = isPdf
+        ? Icons.picture_as_pdf_rounded
+        : isImage
+            ? Icons.image_rounded
+            : Icons.description_rounded;
+    final size = document.sizeBytes < 1024 * 1024
+        ? '${(document.sizeBytes / 1024).toStringAsFixed(0)} KB'
+        : '${(document.sizeBytes / (1024 * 1024)).toStringAsFixed(1)} MB';
+
+    return Container(
+      padding: const EdgeInsets.all(14),
+      decoration: BoxDecoration(
+        color: Theme.of(context).colorScheme.surface,
+        borderRadius: BorderRadius.circular(18),
+        border: Border.all(color: AppColors.border),
+      ),
+      child: Row(
+        children: [
+          Container(
+            width: 46,
+            height: 46,
+            decoration: BoxDecoration(
+              color: AppColors.scanTint,
+              borderRadius: BorderRadius.circular(14),
+            ),
+            child: Icon(icon, color: AppColors.primary),
+          ),
+          const SizedBox(width: 12),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  document.name,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: Theme.of(context).textTheme.titleSmall?.copyWith(
+                        fontWeight: FontWeight.w700,
+                      ),
+                ),
+                const SizedBox(height: 4),
+                Text(
+                  '${document.extension.toUpperCase()}  •  $size',
+                  style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                        color: AppColors.mutedInk,
+                      ),
+                ),
+              ],
+            ),
+          ),
+          const Icon(Icons.more_horiz_rounded, color: AppColors.mutedInk),
+        ],
+      ),
+    );
+  }
 }
