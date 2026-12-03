@@ -26,6 +26,12 @@ jobs:
       - name: Show Flutter version
         run: flutter --version
 
+      # The repository currently contains the shared Flutter app source.
+      # Generate the Android host project in the runner until the native
+      # platform scaffold is committed to the repository.
+      - name: Generate Android platform
+        run: flutter create --platforms=android --org=com.docucraft --project-name=docucraft .
+
       - name: Install dependencies
         run: flutter pub get
 
@@ -40,3 +46,11 @@ jobs:
 
       - name: Build debug APK
         run: flutter build apk --debug
+
+      - name: Upload debug APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: docucraft-debug-apk
+          path: build/app/outputs/flutter-apk/app-debug.apk
+          if-no-files-found: error
+          retention-days: 14
