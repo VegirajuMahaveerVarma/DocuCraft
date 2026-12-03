@@ -115,6 +115,30 @@ class LocalDocumentStore {
     return documents;
   }
 
+  Future<LocalDocument> saveGeneratedPdf(List<int> bytes, String fileName) async {
+    if (bytes.isEmpty) {
+      throw ArgumentError.value(bytes, 'bytes', 'PDF data cannot be empty.');
+    }
+    final directory = await _documentsDirectory();
+    final now = DateTime.now();
+    final id = now.microsecondsSinceEpoch.toString();
+    final safeName = fileName.replaceAll(RegExp(r'[^a-zA-Z0-9._-]'), '_');
+    final destination = File('${directory.path}/${id}_${safeName.endsWith('.pdf') ? safeName : '$safeName.pdf'}');
+    await destination.writeAsBytes(bytes, flush: true);
+    final document = LocalDocument(
+      id: id,
+      name: safeName.endsWith('.pdf') ? safeName : '$safeName.pdf',
+      path: destination.path,
+      extension: 'pdf',
+      sizeBytes: bytes.length,
+      importedAt: now,
+    );
+    final documents = await loadDocuments();
+    documents.insert(0, document);
+    await _saveIndex(documents);
+    return document;
+  }
+
   Future<List<LocalDocument>> renameDocument(
     LocalDocument document,
     String newName,
