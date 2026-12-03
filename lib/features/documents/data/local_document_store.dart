@@ -52,6 +52,7 @@ class LocalDocument {
 
 class LocalDocumentStore {
   static const _indexName = 'documents.json';
+  static const _activityName = 'activity.json';
   static const _folderName = 'documents';
 
   Future<Directory> _documentsDirectory() async {
@@ -119,6 +120,7 @@ class LocalDocumentStore {
       );
     }
     await _saveIndex(documents);
+    await _recordActivity('Imported files', '${result.length} file(s) added to your library.');
     return documents;
   }
 
@@ -151,6 +153,7 @@ class LocalDocumentStore {
     final documents = await loadDocuments();
     documents.insert(0, document);
     await _saveIndex(documents);
+    await _recordActivity('Created file', name);
     return document;
   }
 
@@ -175,6 +178,7 @@ class LocalDocumentStore {
     final documents = await loadDocuments();
     documents.insert(0, document);
     await _saveIndex(documents);
+    await _recordActivity('Created PDF', document.name);
     return document;
   }
 
@@ -219,6 +223,7 @@ class LocalDocumentStore {
             : item)
         .toList();
     await _saveIndex(updated);
+    await _recordActivity('Renamed document', '${document.name} → $baseName');
     return updated;
   }
 
@@ -250,6 +255,7 @@ class LocalDocumentStore {
       );
     }).toList();
     await _saveIndex(updated);
+    await _recordActivity('Updated favorite', document.name);
     return updated;
   }
 
@@ -273,12 +279,41 @@ class LocalDocumentStore {
       );
     }).toList();
     await _saveIndex(updated);
+    await _recordActivity('Moved document', '${document.name} → $normalized');
     return updated;
   }
 
   Future<List<String>> loadFolders() async {
     final documents = await loadDocuments();
     return documents.map((item) => item.folder).toSet().toList()..sort();
+  }
+
+
+  Future<List<Map<String, dynamic>>> loadActivity() async {
+    final directory = await _documentsDirectory();
+    final file = File('${directory.path}/$_activityName');
+    if (!await file.exists()) return [];
+    try {
+      final decoded = jsonDecode(await file.readAsString()) as List<dynamic>;
+      return decoded.cast<Map<String, dynamic>>();
+    } on FormatException {
+      return [];
+    } on TypeError {
+      return [];
+    }
+  }
+
+  Future<void> _recordActivity(String action, String detail) async {
+    final directory = await _documentsDirectory();
+    final file = File('${directory.path}/$_activityName');
+    final entries = await loadActivity();
+    entries.insert(0, {
+      'action': action,
+      'detail': detail,
+      'timestamp': DateTime.now().toIso8601String(),
+    });
+    if (entries.length > 100) entries.removeRange(100, entries.length);
+    await file.writeAsString(jsonEncode(entries), flush: true);
   }
 
   Future<void> _saveIndex(List<LocalDocument> documents) async {
