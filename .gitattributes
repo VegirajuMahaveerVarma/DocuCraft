@@ -1,0 +1,6 @@
+# Make GitHub's language statistics reflect the actual source languages.
+*.dart linguist-language=Dart linguist-detectable=true
+*.kt linguist-language=Kotlin linguist-detectable=true
+*.kts linguist-language=Kotlin linguist-detectable=true
+*.gradle linguist-language=Groovy linguist-detectable=true
+*.gradle.kts linguist-language=Kotlin linguist-detectable=true
