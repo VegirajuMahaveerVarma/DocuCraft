@@ -1,26 +1,80 @@
 import 'dart:typed_data';
 
-import 'package:pdf_document/pdf_document.dart';
+import 'package:pdf_document/pdf_document.dart' as document;
+import 'package:pdf_manipulator/pdf_manipulator.dart';
 
 class PdfToolsService {
-  Uint8List merge(List<Uint8List> documents) {
-    if (documents.length < 2) {
+  final Pdf _engine = Pdf();
+
+  Uint8List merge(List<Uint8List> inputs) {
+    if (inputs.length < 2) {
       throw ArgumentError('Choose at least two PDF files to merge.');
     }
-    return PdfMerger.merge(documents);
+    return document.PdfMerger.merge(inputs);
   }
 
   List<Uint8List> split(Uint8List source, String pageRanges) {
-    final document = PdfDocument.open(source);
-    final ranges = PdfSplitter.parseRanges(
-      pageRanges,
-      pageCount: document.pageCount,
-    );
-    return document.extractPageRanges(ranges);
+    return document.PdfSplitter.splitExpression(source, pageRanges);
   }
 
   Uint8List compress(Uint8List source) {
-    final document = PdfDocument.open(source);
-    return PdfCompressor.optimize(document).bytes;
+    final result = document.PdfCompressor.optimize(
+      document.PdfDocument.open(source),
+    );
+    return result.bytes;
   }
+
+  Future<Uint8List> rotate(Uint8List source, {required bool clockwise}) {
+    return _rewrite(
+      source,
+      (editor) => editor.rotatePages(
+        by: clockwise ? PdfRotation.r90 : PdfRotation.r270,
+      ),
+    );
+  }
+
+  Future<Uint8List> reorder(Uint8List source, List<int> pageOrder) {
+    return _rewrite(
+      source,
+      (editor) => editor.reorderPages(PdfPageOrder(pageOrder)),
+    );
+  }
+
+  Future<Uint8List> watermark(Uint8List source, String text) {
+    return _rewrite(
+      source,
+      (editor) => editor.addWatermark(text),
+    );
+  }
+
+  Future<Uint8List> _rewrite(
+    Uint8List source,
+    Future<void> Function(PdfEditor editor) edit,
+  ) async {
+    final output = MemorySink();
+    await _engine.rewrite(
+      PdfInput(MemorySource(source)),
+      output,
+      edit,
+    );
+    return output.takeBytes();
+  }
+
+  Future<List<Uint8List>> renderPages(Uint8List source) async {
+    final sinks = <int, MemorySink>{};
+    await _engine.read(
+      PdfInput(MemorySource(source)),
+      (document) async {
+        await document.render((page) {
+          final sink = MemorySink();
+          sinks[page.page] = sink;
+          return sink;
+        });
+      },
+    );
+    final pages = sinks.keys.toList()..sort();
+    return pages.map((page) => sinks[page]!.takeBytes()).toList();
+  }
+
+  Future<void> dispose() => _engine.dispose();
 }
