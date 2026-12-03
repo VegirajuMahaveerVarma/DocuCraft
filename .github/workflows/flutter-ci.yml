@@ -32,6 +32,11 @@ jobs:
       - name: Generate Android platform
         run: flutter create --platforms=android --org=com.docucraft --project-name=docucraft .
 
+      # ML Kit Document Scanner requires a FragmentActivity host.
+      - name: Configure Android scanner host
+        run: |
+          sed -i 's/import io.flutter.embedding.android.FlutterActivity/import io.flutter.embedding.android.FlutterFragmentActivity/; s/: FlutterActivity()/: FlutterFragmentActivity()/' android/app/src/main/kotlin/com/docucraft/docucraft/MainActivity.kt
+
       - name: Install dependencies
         run: flutter pub get
 
