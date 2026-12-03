@@ -2,9 +2,9 @@ import 'dart:typed_data';
 
 import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
-import 'package:pdf/pdf.dart';
+import 'package:pdf/pdf.dart' as pdfgen;
 import 'package:pdf/widgets.dart' as pw;
-import 'package:pdf_document/pdf_document.dart';
+import 'package:pdf_document/pdf_document.dart' as documentPdf;
 
 import '../../app/theme/app_colors.dart';
 import '../documents/data/local_document_store.dart';
@@ -24,7 +24,13 @@ class _ToolsScreenState extends State<ToolsScreen> {
 
   bool get _busy => _working != null;
 
-  Future<List<PlatformFile>> _pickPdfs({bool multiple = false}) async {
+  @override
+  void dispose() {
+    _pdfTools.dispose();
+    super.dispose();
+  }
+
+  Future<List<PlatformFile>> _pickPdfs() async {
     return FilePicker.pickFiles(
       type: FileType.custom,
       allowedExtensions: ['pdf'],
@@ -45,7 +51,7 @@ class _ToolsScreenState extends State<ToolsScreen> {
         final image = pw.MemoryImage(bytes);
         pdf.addPage(
           pw.Page(
-            pageFormat: PdfPageFormat.a4,
+            pageFormat: pdfgen.PdfPageFormat.a4,
             margin: const pw.EdgeInsets.all(24),
             build: (_) => pw.Center(child: pw.Image(image, fit: pw.BoxFit.contain)),
           ),
@@ -59,7 +65,7 @@ class _ToolsScreenState extends State<ToolsScreen> {
 
   Future<void> _mergePdfs() async {
     await _run('Merging PDFs', () async {
-      final files = await _pickPdfs(multiple: true);
+      final files = await _pickPdfs();
       if (files.length < 2) {
         if (files.isNotEmpty) _success('Select at least two PDF files to merge.');
         return;
@@ -80,7 +86,7 @@ class _ToolsScreenState extends State<ToolsScreen> {
       final files = await _pickPdfs();
       if (files.isEmpty) return;
       final source = await files.first.readAsBytes();
-      final document = PdfDocument.open(source);
+      final document = documentPdf.PdfDocument.open(source);
       final pageCount = document.pageCount;
       final controller = TextEditingController(text: '1-$pageCount');
       final expression = await showDialog<String>(
@@ -139,6 +145,138 @@ class _ToolsScreenState extends State<ToolsScreen> {
     });
   }
 
+  Future<void> _rotatePdf() async {
+    await _run('Rotating PDF', () async {
+      final files = await _pickPdfs();
+      if (files.isEmpty) return;
+      final direction = await showModalBottomSheet<bool>(
+        context: context,
+        builder: (context) => SafeArea(
+          child: Wrap(children: [
+            ListTile(
+              leading: const Icon(Icons.rotate_right_rounded),
+              title: const Text('Rotate clockwise'),
+              onTap: () => Navigator.pop(context, true),
+            ),
+            ListTile(
+              leading: const Icon(Icons.rotate_left_rounded),
+              title: const Text('Rotate counter-clockwise'),
+              onTap: () => Navigator.pop(context, false),
+            ),
+          ]),
+        ),
+      );
+      if (direction == null) return;
+      final bytes = await files.first.readAsBytes();
+      final rotated = await _pdfTools.rotate(bytes, clockwise: direction);
+      final name = 'Rotated_${DateTime.now().millisecondsSinceEpoch}.pdf';
+      await _store.saveGeneratedPdf(rotated, name);
+      _success('Saved rotated copy as $name.');
+    });
+  }
+
+  Future<void> _reorderPdf() async {
+    await _run('Reordering pages', () async {
+      final files = await _pickPdfs();
+      if (files.isEmpty) return;
+      final source = await files.first.readAsBytes();
+      final info = documentPdf.PdfDocument.open(source);
+      final pageCount = info.pageCount;
+      final controller = TextEditingController(
+        text: List.generate(pageCount, (i) => '${i + 1}').join(', '),
+      );
+      final expression = await showDialog<String>(
+        context: context,
+        builder: (context) => AlertDialog(
+          title: const Text('Reorder pages'),
+          content: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text('Enter all $pageCount page numbers in the order you want. Each page must appear exactly once.'),
+              const SizedBox(height: 12),
+              TextField(
+                controller: controller,
+                decoration: const InputDecoration(
+                  labelText: 'New page order',
+                  hintText: '3, 1, 2',
+                  border: OutlineInputBorder(),
+                ),
+              ),
+            ],
+          ),
+          actions: [
+            TextButton(onPressed: () => Navigator.pop(context), child: const Text('Cancel')),
+            FilledButton(onPressed: () => Navigator.pop(context, controller.text), child: const Text('Apply order')),
+          ],
+        ),
+      );
+      controller.dispose();
+      if (expression == null) return;
+      final order = expression
+          .split(',')
+          .map((part) => int.parse(part.trim()) - 1)
+          .toList();
+      if (order.length != pageCount ||
+          order.toSet().length != pageCount ||
+          order.any((page) => page < 0 || page >= pageCount)) {
+        throw FormatException('Enter every page number from 1 to $pageCount exactly once.');
+      }
+      final reordered = await _pdfTools.reorder(source, order);
+      final name = 'Reordered_${DateTime.now().millisecondsSinceEpoch}.pdf';
+      await _store.saveGeneratedPdf(reordered, name);
+      _success('Saved reordered copy as $name.');
+    });
+  }
+
+  Future<void> _watermarkPdf() async {
+    await _run('Adding watermark', () async {
+      final files = await _pickPdfs();
+      if (files.isEmpty) return;
+      final controller = TextEditingController(text: 'DocuCraft');
+      final text = await showDialog<String>(
+        context: context,
+        builder: (context) => AlertDialog(
+          title: const Text('Add watermark'),
+          content: TextField(
+            controller: controller,
+            autofocus: true,
+            maxLength: 48,
+            decoration: const InputDecoration(
+              labelText: 'Watermark text',
+              border: OutlineInputBorder(),
+            ),
+          ),
+          actions: [
+            TextButton(onPressed: () => Navigator.pop(context), child: const Text('Cancel')),
+            FilledButton(onPressed: () => Navigator.pop(context, controller.text.trim()), child: const Text('Add watermark')),
+          ],
+        ),
+      );
+      controller.dispose();
+      if (text == null || text.isEmpty) return;
+      final source = await files.first.readAsBytes();
+      final marked = await _pdfTools.watermark(source, text);
+      final name = 'Watermarked_${DateTime.now().millisecondsSinceEpoch}.pdf';
+      await _store.saveGeneratedPdf(marked, name);
+      _success('Saved watermarked copy as $name.');
+    });
+  }
+
+  Future<void> _exportPdfImages() async {
+    await _run('Exporting PDF pages', () async {
+      final files = await _pickPdfs();
+      if (files.isEmpty) return;
+      final source = await files.first.readAsBytes();
+      final pages = await _pdfTools.renderPages(source);
+      for (var i = 0; i < pages.length; i++) {
+        final name = 'PDF_Page_${DateTime.now().millisecondsSinceEpoch}_${i + 1}';
+        await _store.saveGeneratedFile(pages[i], name, extension: 'png');
+      }
+      _success('Exported ${pages.length} pages as PNG images to Documents.');
+    });
+  }
+
   Future<void> _run(String label, Future<void> Function() action) async {
     if (_busy) return;
     setState(() => _working = label);
@@ -180,18 +318,19 @@ class _ToolsScreenState extends State<ToolsScreen> {
               const SizedBox(height: 26),
               _ToolSection(title: 'Convert', tools: [
                 _ToolData('Images to PDF', Icons.picture_as_pdf_outlined, 'Create a PDF from images', _createPdfFromImages),
-                const _ToolData('PDF to images', Icons.image_outlined, 'Export pages as images'),
+                _ToolData('PDF to images', Icons.image_outlined, 'Export every page as PNG', _exportPdfImages),
               ]),
               const SizedBox(height: 22),
               _ToolSection(title: 'Organize', tools: [
                 _ToolData('Merge PDF', Icons.call_merge_rounded, 'Combine PDFs without rasterizing pages', _mergePdfs),
                 _ToolData('Split PDF', Icons.call_split_rounded, 'Extract page ranges into separate PDFs', _splitPdf),
-                const _ToolData('Rotate pages', Icons.rotate_right_rounded, 'Change page orientation'),
-                const _ToolData('Reorder pages', Icons.reorder_rounded, 'Arrange pages in the right order'),
+                _ToolData('Rotate pages', Icons.rotate_right_rounded, 'Rotate every page clockwise or counter-clockwise', _rotatePdf),
+                _ToolData('Reorder pages', Icons.reorder_rounded, 'Set a custom page sequence', _reorderPdf),
               ]),
               const SizedBox(height: 22),
               _ToolSection(title: 'Optimize', tools: [
                 _ToolData('Compress PDF', Icons.compress_rounded, 'Lossless PDF optimization', _compressPdf),
+                _ToolData('Add watermark', Icons.branding_watermark_outlined, 'Stamp text across every page', _watermarkPdf),
               ]),
               const SizedBox(height: 22),
               const _ToolSection(title: 'Read & secure', tools: [
@@ -200,7 +339,7 @@ class _ToolsScreenState extends State<ToolsScreen> {
                 _ToolData('Sign PDF', Icons.draw_outlined, 'Add a signature to a document'),
               ]),
               const SizedBox(height: 18),
-              Text('PDF merge, split and lossless optimization run on-device. Other tools will be enabled as their processing engines are completed.', style: Theme.of(context).textTheme.bodySmall?.copyWith(color: AppColors.mutedInk)),
+              Text('PDF merge, split, rotate, reorder, watermark, export and lossless optimization run on-device. Originals are kept unchanged.', style: Theme.of(context).textTheme.bodySmall?.copyWith(color: AppColors.mutedInk)),
             ]),
           ),
         ],
