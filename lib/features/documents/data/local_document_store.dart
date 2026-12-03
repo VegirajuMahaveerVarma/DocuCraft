@@ -12,6 +12,8 @@ class LocalDocument {
     required this.extension,
     required this.sizeBytes,
     required this.importedAt,
+    this.isFavorite = false,
+    this.folder = 'Unfiled',
   });
 
   final String id;
@@ -20,6 +22,8 @@ class LocalDocument {
   final String extension;
   final int sizeBytes;
   final DateTime importedAt;
+  final bool isFavorite;
+  final String folder;
 
   factory LocalDocument.fromJson(Map<String, dynamic> json) {
     return LocalDocument(
@@ -29,6 +33,8 @@ class LocalDocument {
       extension: json['extension'] as String,
       sizeBytes: json['sizeBytes'] as int,
       importedAt: DateTime.parse(json['importedAt'] as String),
+      isFavorite: json['isFavorite'] as bool? ?? false,
+      folder: json['folder'] as String? ?? 'Unfiled',
     );
   }
 
@@ -39,6 +45,8 @@ class LocalDocument {
         'extension': extension,
         'sizeBytes': sizeBytes,
         'importedAt': importedAt.toIso8601String(),
+        'isFavorite': isFavorite,
+        'folder': folder,
       };
 }
 
@@ -205,6 +213,8 @@ class LocalDocumentStore {
                 extension: item.extension,
                 sizeBytes: item.sizeBytes,
                 importedAt: item.importedAt,
+                isFavorite: item.isFavorite,
+                folder: item.folder,
               )
             : item)
         .toList();
@@ -221,6 +231,54 @@ class LocalDocumentStore {
     final updated = documents.where((item) => item.id != document.id).toList();
     await _saveIndex(updated);
     return updated;
+  }
+
+
+  Future<List<LocalDocument>> toggleFavorite(LocalDocument document) async {
+    final documents = await loadDocuments();
+    final updated = documents.map((item) {
+      if (item.id != document.id) return item;
+      return LocalDocument(
+        id: item.id,
+        name: item.name,
+        path: item.path,
+        extension: item.extension,
+        sizeBytes: item.sizeBytes,
+        importedAt: item.importedAt,
+        isFavorite: !item.isFavorite,
+        folder: item.folder,
+      );
+    }).toList();
+    await _saveIndex(updated);
+    return updated;
+  }
+
+  Future<List<LocalDocument>> moveToFolder(
+    LocalDocument document,
+    String folder,
+  ) async {
+    final normalized = folder.trim().isEmpty ? 'Unfiled' : folder.trim();
+    final documents = await loadDocuments();
+    final updated = documents.map((item) {
+      if (item.id != document.id) return item;
+      return LocalDocument(
+        id: item.id,
+        name: item.name,
+        path: item.path,
+        extension: item.extension,
+        sizeBytes: item.sizeBytes,
+        importedAt: item.importedAt,
+        isFavorite: item.isFavorite,
+        folder: normalized,
+      );
+    }).toList();
+    await _saveIndex(updated);
+    return updated;
+  }
+
+  Future<List<String>> loadFolders() async {
+    final documents = await loadDocuments();
+    return documents.map((item) => item.folder).toSet().toList()..sort();
   }
 
   Future<void> _saveIndex(List<LocalDocument> documents) async {
