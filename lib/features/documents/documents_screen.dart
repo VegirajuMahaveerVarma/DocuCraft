@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:open_filex/open_filex.dart';
+import 'package:share_plus/share_plus.dart';
 
 import '../../app/theme/app_colors.dart';
 import 'data/local_document_store.dart';
@@ -61,6 +62,22 @@ class _DocumentsScreenState extends State<DocumentsScreen> {
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(content: Text('No compatible app could open this file.')),
+      );
+    }
+  }
+
+  Future<void> _shareDocument(LocalDocument document) async {
+    try {
+      await SharePlus.instance.share(
+        ShareParams(
+          files: [XFile(document.path, name: document.name)],
+          subject: document.name,
+        ),
+      );
+    } catch (error) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('Could not share document: $error')),
       );
     }
   }
@@ -244,6 +261,7 @@ class _DocumentsScreenState extends State<DocumentsScreen> {
                               onTap: () => _openDocument(document),
                               onRename: () => _renameDocument(document),
                               onDelete: () => _deleteDocument(document),
+                              onShare: () => _shareDocument(document),
                             );
                           },
                         ),
@@ -344,12 +362,13 @@ class _EmptyLibrary extends StatelessWidget {
 }
 
 class _DocumentTile extends StatelessWidget {
-  const _DocumentTile({required this.document, required this.onTap, required this.onRename, required this.onDelete});
+  const _DocumentTile({required this.document, required this.onTap, required this.onRename, required this.onDelete, required this.onShare});
 
   final LocalDocument document;
   final VoidCallback onTap;
   final VoidCallback onRename;
   final VoidCallback onDelete;
+  final VoidCallback onShare;
 
   @override
   Widget build(BuildContext context) {
@@ -415,9 +434,11 @@ class _DocumentTile extends StatelessWidget {
                 onSelected: (action) {
                   if (action == 'rename') onRename();
                   if (action == 'delete') onDelete();
+                  if (action == 'share') onShare();
                 },
                 itemBuilder: (context) => const [
                   PopupMenuItem(value: 'rename', child: Text('Rename')),
+                  PopupMenuItem(value: 'share', child: Text('Share')),
                   PopupMenuItem(value: 'delete', child: Text('Delete')),
                 ],
               ),
