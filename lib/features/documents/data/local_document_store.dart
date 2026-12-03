@@ -1,0 +1,125 @@
+import 'dart:convert';
+import 'dart:io';
+
+import 'package:file_picker/file_picker.dart';
+import 'package:path_provider/path_provider.dart';
+
+class LocalDocument {
+  const LocalDocument({
+    required this.id,
+    required this.name,
+    required this.path,
+    required this.extension,
+    required this.sizeBytes,
+    required this.importedAt,
+  });
+
+  final String id;
+  final String name;
+  final String path;
+  final String extension;
+  final int sizeBytes;
+  final DateTime importedAt;
+
+  factory LocalDocument.fromJson(Map<String, dynamic> json) {
+    return LocalDocument(
+      id: json['id'] as String,
+      name: json['name'] as String,
+      path: json['path'] as String,
+      extension: json['extension'] as String,
+      sizeBytes: json['sizeBytes'] as int,
+      importedAt: DateTime.parse(json['importedAt'] as String),
+    );
+  }
+
+  Map<String, dynamic> toJson() => {
+        'id': id,
+        'name': name,
+        'path': path,
+        'extension': extension,
+        'sizeBytes': sizeBytes,
+        'importedAt': importedAt.toIso8601String(),
+      };
+}
+
+class LocalDocumentStore {
+  static const _indexName = 'documents.json';
+  static const _folderName = 'documents';
+
+  Future<Directory> _documentsDirectory() async {
+    final root = await getApplicationDocumentsDirectory();
+    final directory = Directory('${root.path}/$_folderName');
+    if (!await directory.exists()) {
+      await directory.create(recursive: true);
+    }
+    return directory;
+  }
+
+  Future<File> _indexFile() async {
+    final directory = await _documentsDirectory();
+    return File('${directory.path}/$_indexName');
+  }
+
+  Future<List<LocalDocument>> loadDocuments() async {
+    final index = await _indexFile();
+    if (!await index.exists()) return [];
+    try {
+      final decoded = jsonDecode(await index.readAsString()) as List<dynamic>;
+      final documents = decoded
+          .map((item) => LocalDocument.fromJson(item as Map<String, dynamic>))
+          .where((document) => File(document.path).existsSync())
+          .toList();
+      documents.sort((a, b) => b.importedAt.compareTo(a.importedAt));
+      return documents;
+    } on FormatException {
+      return [];
+    } on TypeError {
+      return [];
+    }
+  }
+
+  Future<List<LocalDocument>> importFiles() async {
+    final picked = await FilePicker.pickFiles(
+      allowMultiple: true,
+      type: FileType.custom,
+      allowedExtensions: ['pdf', 'png', 'jpg', 'jpeg', 'webp', 'doc', 'docx', 'txt'],
+    );
+    if (picked.isEmpty) return loadDocuments();
+
+    final directory = await _documentsDirectory();
+    final documents = await loadDocuments();
+    final now = DateTime.now();
+    for (var index = 0; index < picked.length; index++) {
+      final file = picked[index];
+      final bytes = await file.readAsBytes();
+      final safeName = file.name.replaceAll(RegExp(r'[^a-zA-Z0-9._-]'), '_');
+      final id = '${now.microsecondsSinceEpoch}_$index';
+      final destination = File('${directory.path}/${id}_$safeName');
+      await destination.writeAsBytes(bytes, flush: true);
+      final extension = safeName.contains('.')
+          ? safeName.split('.').last.toLowerCase()
+          : '';
+      documents.insert(
+        0,
+        LocalDocument(
+          id: id,
+          name: file.name,
+          path: destination.path,
+          extension: extension,
+          sizeBytes: bytes.length,
+          importedAt: now,
+        ),
+      );
+    }
+    await _saveIndex(documents);
+    return documents;
+  }
+
+  Future<void> _saveIndex(List<LocalDocument> documents) async {
+    final index = await _indexFile();
+    await index.writeAsString(
+      jsonEncode(documents.map((document) => document.toJson()).toList()),
+      flush: true,
+    );
+  }
+}
