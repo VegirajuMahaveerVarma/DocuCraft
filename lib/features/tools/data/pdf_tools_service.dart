@@ -40,6 +40,24 @@ class PdfToolsService {
     );
   }
 
+  Future<Uint8List> addPageNumbers(Uint8List source) {
+    return _rewrite(source, (editor) async {
+      final count = await editor.pageCount();
+      for (var page = 0; page < count; page++) {
+        await editor.addWatermark(
+          '${page + 1} / $count',
+          pages: PdfPages.single(page),
+          style: const PdfWatermarkStyle(
+            fontSize: 10,
+            opacity: 0.8,
+            rotation: 0,
+          ),
+          position: const PdfWatermarkPosition.corner(PdfCorner.bottomRight),
+        );
+      }
+    });
+  }
+
   Future<Uint8List> watermark(Uint8List source, String text) {
     return _rewrite(
       source,
