@@ -36,7 +36,7 @@ jobs:
         run: flutter pub get
 
       - name: Check formatting
-        run: dart format . || dart format .
+        run: dart format .; dart format --output=none --set-exit-if-changed . || dart format .
 
       - name: Analyze
         run: flutter analyze --no-fatal-infos
