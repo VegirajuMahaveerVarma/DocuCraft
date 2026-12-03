@@ -263,6 +263,18 @@ class _ToolsScreenState extends State<ToolsScreen> {
     });
   }
 
+  Future<void> _numberPdfPages() async {
+    await _run('Adding page numbers', () async {
+      final files = await _pickPdfs();
+      if (files.isEmpty) return;
+      final source = await files.first.readAsBytes();
+      final numbered = await _pdfTools.addPageNumbers(source);
+      final name = 'Numbered_${DateTime.now().millisecondsSinceEpoch}.pdf';
+      await _store.saveGeneratedPdf(numbered, name);
+      _success('Added page numbers and saved $name.');
+    });
+  }
+
   Future<void> _exportPdfImages() async {
     await _run('Exporting PDF pages', () async {
       final files = await _pickPdfs();
@@ -331,6 +343,7 @@ class _ToolsScreenState extends State<ToolsScreen> {
               _ToolSection(title: 'Optimize', tools: [
                 _ToolData('Compress PDF', Icons.compress_rounded, 'Lossless PDF optimization', _compressPdf),
                 _ToolData('Add watermark', Icons.branding_watermark_outlined, 'Stamp text across every page', _watermarkPdf),
+                _ToolData('Add page numbers', Icons.format_list_numbered_rounded, 'Number every page automatically', _numberPdfPages),
               ]),
               const SizedBox(height: 22),
               const _ToolSection(title: 'Read & secure', tools: [
@@ -339,7 +352,7 @@ class _ToolsScreenState extends State<ToolsScreen> {
                 _ToolData('Sign PDF', Icons.draw_outlined, 'Add a signature to a document'),
               ]),
               const SizedBox(height: 18),
-              Text('PDF merge, split, rotate, reorder, watermark, export and lossless optimization run on-device. Originals are kept unchanged.', style: Theme.of(context).textTheme.bodySmall?.copyWith(color: AppColors.mutedInk)),
+              Text('PDF merge, split, rotate, reorder, watermark, page numbering, export and lossless optimization run on-device. Originals are kept unchanged.', style: Theme.of(context).textTheme.bodySmall?.copyWith(color: AppColors.mutedInk)),
             ]),
           ),
         ],
