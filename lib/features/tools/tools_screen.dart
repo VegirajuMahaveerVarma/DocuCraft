@@ -25,16 +25,14 @@ class _ToolsScreenState extends State<ToolsScreen> {
       final selection = await FilePicker.pickFiles(
         type: FileType.custom,
         allowedExtensions: ['jpg', 'jpeg', 'png', 'webp'],
-        allowMultiple: true,
-        withData: true,
       );
-      if (selection == null || selection.files.isEmpty || !mounted) return;
+      if (selection.isEmpty || !mounted) return;
 
       setState(() => _creatingPdf = true);
       final pdf = pw.Document();
-      for (final selected in selection.files) {
-        final Uint8List? bytes = selected.bytes;
-        if (bytes == null || bytes.isEmpty) {
+      for (final selected in selection) {
+        final Uint8List bytes = await selected.readAsBytes();
+        if (bytes.isEmpty) {
           throw StateError('Could not read ${selected.name}. Please choose another image.');
         }
         final image = pw.MemoryImage(bytes);
