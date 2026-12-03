@@ -17,6 +17,7 @@ class _DocumentsScreenState extends State<DocumentsScreen> {
   final _searchController = TextEditingController();
   List<LocalDocument> _documents = [];
   String _filter = 'All files';
+  String _sort = 'Newest';
   bool _loading = true;
   bool _importing = false;
   String? _error;
@@ -159,7 +160,45 @@ class _DocumentsScreenState extends State<DocumentsScreen> {
         _ => true,
       };
       return matchesQuery && matchesFilter;
-    }).toList();
+    }).toList()
+      ..sort((a, b) {
+        if (_sort == 'Name') {
+          return a.name.toLowerCase().compareTo(b.name.toLowerCase());
+        }
+        if (_sort == 'Largest') {
+          return b.sizeBytes.compareTo(a.sizeBytes);
+        }
+        return b.importedAt.compareTo(a.importedAt);
+      });
+  }
+
+  void _showDetails(LocalDocument document) {
+    final size = document.sizeBytes < 1024 * 1024
+        ? (document.sizeBytes / 1024).toStringAsFixed(1) + ' KB'
+        : (document.sizeBytes / (1024 * 1024)).toStringAsFixed(2) + ' MB';
+    showDialog<void>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        title: const Text('File details'),
+        content: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text('Name: ' + document.name),
+            Text('Type: ' + document.extension.toUpperCase()),
+            Text('Size: ' + size),
+            Text('Added: ' + document.importedAt.toLocal().toString()),
+            const Text('Storage: DocuCraft private storage'),
+          ],
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(dialogContext),
+            child: const Text('Close'),
+          ),
+        ],
+      ),
+    );
   }
 
   @override
@@ -238,6 +277,22 @@ class _DocumentsScreenState extends State<DocumentsScreen> {
                 ),
               ],
             ),
+            Align(
+              alignment: Alignment.centerRight,
+              child: PopupMenuButton<String>(
+                tooltip: 'Sort documents',
+                onSelected: (value) => setState(() => _sort = value),
+                itemBuilder: (context) => const [
+                  PopupMenuItem(value: 'Newest', child: Text('Newest first')),
+                  PopupMenuItem(value: 'Name', child: Text('Name')),
+                  PopupMenuItem(value: 'Largest', child: Text('Largest first')),
+                ],
+                child: Chip(
+                  avatar: const Icon(Icons.sort_rounded, size: 18),
+                  label: Text(_sort),
+                ),
+              ),
+            ),
             if (_error != null) ...[
               const SizedBox(height: 14),
               Text(_error!, style: TextStyle(color: Theme.of(context).colorScheme.error)),
@@ -262,6 +317,7 @@ class _DocumentsScreenState extends State<DocumentsScreen> {
                               onRename: () => _renameDocument(document),
                               onDelete: () => _deleteDocument(document),
                               onShare: () => _shareDocument(document),
+                              onDetails: () => _showDetails(document),
                             );
                           },
                         ),
@@ -362,13 +418,14 @@ class _EmptyLibrary extends StatelessWidget {
 }
 
 class _DocumentTile extends StatelessWidget {
-  const _DocumentTile({required this.document, required this.onTap, required this.onRename, required this.onDelete, required this.onShare});
+  const _DocumentTile({required this.document, required this.onTap, required this.onRename, required this.onDelete, required this.onShare, required this.onDetails});
 
   final LocalDocument document;
   final VoidCallback onTap;
   final VoidCallback onRename;
   final VoidCallback onDelete;
   final VoidCallback onShare;
+  final VoidCallback onDetails;
 
   @override
   Widget build(BuildContext context) {
@@ -435,10 +492,12 @@ class _DocumentTile extends StatelessWidget {
                   if (action == 'rename') onRename();
                   if (action == 'delete') onDelete();
                   if (action == 'share') onShare();
+                  if (action == 'details') onDetails();
                 },
                 itemBuilder: (context) => const [
                   PopupMenuItem(value: 'rename', child: Text('Rename')),
                   PopupMenuItem(value: 'share', child: Text('Share')),
+                  PopupMenuItem(value: 'details', child: Text('Details')),
                   PopupMenuItem(value: 'delete', child: Text('Delete')),
                 ],
               ),
