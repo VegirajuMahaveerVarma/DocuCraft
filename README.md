@@ -1,152 +1,318 @@
 # DocuCraft
 
-**Your Complete Document Workspace.**
+**One workspace for scanning, managing, and working with documents.**
 
-DocuCraft is an offline-first Android document productivity application. It brings document scanning, PDF management, OCR, document organization, and optional AI assistance into one polished, privacy-focused experience.
+DocuCraft is an Android-first document productivity app built with Flutter. The goal is to bring everyday document workflows—scanning paper, creating PDFs, organizing files, and editing PDFs—into one straightforward app instead of making people jump between several utilities.
 
-## Product principles
+> **Project status:** Active MVP development. Features listed as implemented are present in the codebase, but some still need physical-device and real-file validation. This is not yet a production release.
 
-- **Accessible core tools:** aim to keep everyday document workflows usable without requiring a subscription, subject to operating, licensing, and maintenance costs.
-- **Offline-first direction:** keep document processing on-device wherever practical; network-dependent features must be clearly identified.
-- **Privacy by default:** documents stay on-device unless the user explicitly chooses an optional cloud service.
-- **Quality over quantity:** ship reliable, tested functionality instead of presenting unfinished features as complete.
+---
 
-## Primary platform
+## Contents
 
-- Android first
-- Flutter and Dart
-- Kotlin for Android-native integrations
+- [The idea](#the-idea)
+- [Vision and product principles](#vision-and-product-principles)
+- [Who it is for](#who-it-is-for)
+- [Product scope](#product-scope)
+- [Current feature status](#current-feature-status)
+- [Technology stack](#technology-stack)
+- [Architecture and project structure](#architecture-and-project-structure)
+- [Development plan](#development-plan)
+- [Quality and engineering principles](#quality-and-engineering-principles)
+- [Build and run](#build-and-run)
+- [CI and APK builds](#ci-and-apk-builds)
+- [Known limitations and next priorities](#known-limitations-and-next-priorities)
 
-## Technology direction
+---
 
-| Area | Planned technology |
+## The idea
+
+Documents are part of everyday life: notes, forms, receipts, identity documents, assignments, invoices, contracts, and books. Handling them often means using separate apps for scanning, cropping, converting, compressing, merging, sharing, and storing.
+
+DocuCraft aims to make those tasks feel like one continuous workflow:
+
+1. **Capture** a paper document or import an existing file.
+2. **Improve** the pages by cropping, rotating, and adjusting them.
+3. **Create** a clean PDF or convert between supported formats.
+4. **Organize** documents with folders, favorites, search, and history.
+5. **Work with** PDFs using practical tools.
+6. **Understand** document content with OCR and optional AI features as they mature.
+
+The product should be useful for a quick one-page scan as well as larger document workflows.
+
+## Vision and product principles
+
+- **Simple to use:** common actions should be easy to find, with clear labels and helpful empty, loading, and error states.
+- **Local-first:** prefer on-device processing and app-managed local storage where technically practical. Clearly disclose when a feature needs a network connection.
+- **Privacy-conscious:** do not upload documents without an explicit user action and clear explanation.
+- **Useful core tools:** aim to make everyday functionality accessible without requiring a subscription, while recognizing that hosting, maintenance, licensing, and development have real costs.
+- **Reliable before extensive:** a feature is not complete just because its button exists. It must work with real files, handle errors, and be tested.
+- **Non-destructive by default:** preserve source documents and make it clear when an operation creates a new file or changes an existing one.
+- **Honest product claims:** distinguish implemented, in-progress, planned, and experimental functionality.
+
+## Who it is for
+
+The initial focus is on people who regularly handle documents on an Android phone:
+
+- Students scanning notes, assignments, and study material.
+- Professionals managing forms, reports, receipts, and work PDFs.
+- Small businesses handling invoices, records, and paperwork.
+- Anyone who wants a convenient local document library and everyday PDF utilities.
+
+These are intended audiences, not claims that every specialized workflow is already supported.
+
+## Product scope
+
+The long-term product is organized around these areas:
+
+| Area | Purpose |
 | --- | --- |
-| Mobile UI | Flutter, Dart, Material 3 |
-| State management | Riverpod |
-| Navigation | GoRouter |
-| Android integration | Kotlin, CameraX, Storage Access Framework |
-| Image processing | OpenCV |
-| OCR | Tesseract OCR and/or Google ML Kit |
-| Local database | SQLite with Drift |
-| Local storage | Android application-managed storage |
-| Optional backend | Python, FastAPI, PostgreSQL |
-| Optional AI | Modular local or explicitly consented cloud AI |
+| Home | Quick access to scanning, recent files, and common actions |
+| Scanner | Capture multi-page paper documents and create PDFs |
+| Image tools | Crop, rotate, enhance, and prepare images for documents |
+| PDF tools | Merge, split, reorder, rotate, watermark, optimize, and convert PDFs |
+| Documents | Browse, search, sort, favorite, and organize local files |
+| OCR | Extract text and make scanned documents searchable |
+| Activity | Review recent document actions |
+| AI assistant (future) | Ask questions about files, summarize, translate, and extract information with user consent |
+| Settings | Manage app preferences and storage-related options |
 
-Dependencies must be checked for Android compatibility, maintenance, performance, and license compatibility before adoption. Avoid paid SDKs and services that make core features dependent on subscriptions.
+## Current feature status
 
-## Planned application areas
+Status labels are deliberate: **Implemented** means the feature exists in the current code; it does not mean every device and edge case has been fully validated.
 
-1. Home dashboard
-2. Document scanner and image enhancement
-3. Multi-page document editor
-4. PDF toolkit: convert, organize, optimize, edit, and secure
-5. Offline OCR and searchable documents
-6. Local document library and folders
-7. Specialized ID, receipt, book, business-card, and QR scanning
-8. Optional DocuCraft AI assistant
-9. Activity history and settings
+### Implemented in the app
 
-## Architecture
+- Flutter Material 3 app with Home, Documents, Tools, Activity, and Settings destinations.
+- Import files into app-managed local document storage.
+- Browse documents, search by filename, filter by file type, sort, rename, share, delete, and view file details.
+- Mark documents as favorites and organize them into folders.
+- View PDFs inside the app.
+- Create PDFs from selected images.
+- Merge PDF files.
+- Split PDFs using page ranges.
+- Optimize PDFs using the current PDF processing library.
+- Rotate PDF pages and reorder pages.
+- Add text watermarks and page numbers.
+- Export PDF pages as PNG images.
+- Keep a local activity history for supported document actions.
 
-Use Clean Architecture principles with feature-based modular organization. Keep presentation, business logic, data access, and document-processing engines separated without adding unnecessary abstractions.
+### Integrated but needs device validation
 
-Suggested top-level structure:
+- Android document scanning through Google ML Kit Document Scanner, including multi-page capture and gallery import.
+- Scanner launch and PDF saving should be verified on supported physical Android devices and Google Play services configurations.
+- PDF operations need broader testing with encrypted, malformed, unusually large, and mixed-size documents.
+
+### Planned / not yet shipped
+
+- OCR and searchable PDF generation.
+- Password protection and PDF signing.
+- More complete image editing and page enhancement controls.
+- Batch document actions and richer search.
+- Dedicated ID, receipt, book, business-card, and QR workflows.
+- AI-powered document questions, summaries, translation, and extraction.
+- Production-grade backup/sync options, if introduced with clear privacy controls.
+
+Do not treat planned items as available functionality.
+
+## Technology stack
+
+### Current application stack
+
+| Layer | Technology | Role |
+| --- | --- | --- |
+| App framework | Flutter | Cross-platform UI framework; Android is the first target |
+| Language | Dart | App logic and UI |
+| UI | Material 3 / Flutter Material | App components and visual system |
+| State management | Riverpod | Reactive state management |
+| Navigation | GoRouter | App navigation |
+| Android scanner | Google ML Kit Document Scanner plugin | Native document capture workflow |
+| PDF creation | `pdf` package | Generate PDFs from images and content |
+| PDF viewing | `pdfx` | Render and display PDF documents |
+| PDF operations | `pdf_document`, `pdf_manipulator` | Merge, split, optimize, rotate, reorder, watermark, and render |
+| File selection | `file_picker` | Import documents and images |
+| File paths / storage | `path_provider` and Dart file APIs | App-managed local file storage |
+| Sharing | `share_plus` | Share generated and imported files |
+| Opening files | `open_filex` | Open supported files with other apps |
+| CI | GitHub Actions | Format, analyze, test, build, and upload debug APK artifacts |
+
+Package versions and actual dependency declarations are maintained in [pubspec.yaml](pubspec.yaml). Review package maintenance, Android compatibility, transitive dependencies, and licenses before adding or upgrading packages.
+
+### Future technology options (not current dependencies)
+
+These are possible directions, not promises or claims about the current implementation:
+
+| Area | Candidate | When it may be useful |
+| --- | --- | --- |
+| Structured local database | SQLite with Drift | When metadata and search outgrow the current lightweight local index |
+| Image processing | OpenCV or suitable native image libraries | Advanced perspective correction and image enhancement |
+| OCR | Tesseract or ML Kit Text Recognition | Offline or on-device text extraction, after accuracy and language evaluation |
+| Android camera control | CameraX via a maintained Flutter/native integration | If the integrated scanner does not provide the required capture experience |
+| Backend API | Python with FastAPI | Only for features that genuinely require a server |
+| Server database | PostgreSQL | For an explicitly opted-in account or sync service |
+| AI / retrieval | A modular LLM and document retrieval pipeline | Optional document assistance with clear data handling and consent |
+
+A backend, cloud account, or AI provider is not required for the current local document workflows. Any future cloud feature must explain what data leaves the device, why it is needed, and how the user controls it.
+
+## Architecture and project structure
+
+The codebase is organized by app areas and features. Keep UI, document operations, storage, and platform integrations separated so that one feature can evolve without entangling the rest of the app.
+
+Current high-level structure:
 
 ```text
-docucraft/
-├── android/
-├── assets/
+.
+├── .github/
+│   └── workflows/
+│       └── flutter-ci.yml
 ├── lib/
 │   ├── app/
 │   │   ├── router/
 │   │   └── theme/
-│   ├── core/
-│   │   ├── constants/
-│   │   ├── database/
-│   │   ├── errors/
-│   │   ├── services/
-│   │   ├── storage/
-│   │   ├── utils/
-│   │   └── widgets/
 │   ├── features/
+│   │   ├── activity/
+│   │   ├── documents/
 │   │   ├── home/
 │   │   ├── scanner/
-│   │   ├── image_editor/
-│   │   ├── pdf_editor/
-│   │   ├── pdf_tools/
-│   │   ├── ocr/
-│   │   ├── documents/
-│   │   ├── id_scanner/
-│   │   ├── receipt_scanner/
-│   │   ├── ai_assistant/
-│   │   ├── activity/
-│   │   └── settings/
+│   │   ├── settings/
+│   │   └── tools/
 │   └── shared/
 ├── test/
-├── integration_test/
-├── docs/
 ├── README.md
 └── pubspec.yaml
 ```
 
-## Development roadmap
+As the app grows, new capabilities can be split into focused feature modules such as OCR, image editing, and the optional AI assistant. Avoid creating empty modules or abstractions before there is a real use case.
 
-| Phase | Scope | Exit criteria |
-| --- | --- | --- |
-| 1. Foundation | Flutter setup, Android configuration, architecture, initial dependencies | Stable app foundation |
-| 2. UI/UX | Five destinations, design system, themes, responsive states | Polished navigable interface |
-| 3. Scanner | Camera, document detection, capture, crop, perspective correction, filters | Tested scanning workflow |
-| 4. PDF generation | Multi-page capture, PDF creation, preview, save, share | Valid PDFs from scans |
-| 5. PDF toolkit | Merge, split, compress, rotate, extract, convert, protect | Tested PDF operations |
-| 6. OCR | Text extraction, searchable PDFs, language support | Useful offline OCR |
-| 7. Document management | Folders, search, favorites, sorting, batch actions | Reliable local library |
-| 8. Advanced features | ID, receipt, book, business-card scanning and signatures | Individually tested modules |
-| 9. AI assistant | Ask PDF, summaries, translation, extraction, classification | Consent-aware AI features |
-| 10. Production release | Performance, security, compatibility, automated tests, release build | Verified production candidate |
+### Architectural boundaries
 
-## Engineering standards
+- **Presentation:** screens, widgets, navigation, and user interaction.
+- **Feature logic:** validation and orchestration for a user-facing workflow.
+- **Document engines:** PDF/image processing behind small service interfaces.
+- **Storage:** document bytes, metadata, folders, favorites, and activity history.
+- **Platform integration:** Android scanner and other native capabilities.
 
-- Inspect existing code before modifying it.
-- Work phase by phase; do not generate the entire app as one code dump.
-- Use null safety and avoid deprecated APIs.
-- Validate dependency compatibility and licensing.
-- Never hardcode secrets or API keys.
-- Do not use mock behavior as a substitute for real functionality.
-- Clearly identify incomplete features and external dependencies.
-- Handle malformed files, permission denial, low storage, and interrupted operations.
-- Keep expensive processing off the UI thread.
-- Test meaningful user workflows and run static analysis regularly.
-- Never claim a feature is complete or that the app builds without actually verifying it.
-- Preserve originals and obtain confirmation before destructive changes.
+Prefer testable services for file operations. Keep long-running processing away from UI rendering, handle errors at the workflow boundary, and never silently overwrite a user's source file.
 
-## Initial setup
+## Development plan
 
-Application name: `docucraft`  
-Organization: `com.docucraft`  
-Android application ID: `com.docucraft.docucraft`
+The plan is milestone-based. Work should move forward when the current milestone meets its exit criteria, not merely when its screens are present.
 
-Start by inspecting the available Flutter, Dart, Android SDK, Java/Kotlin, and device environment. Then establish Phase 1, implement the design tokens and navigation, and document verification results.
+| Milestone | Focus | Main work | Exit criteria |
+| --- | --- | --- | --- |
+| 1. Foundation | App stability | Flutter setup, Android host configuration, navigation, theme, dependency review | App launches reliably; CI is green |
+| 2. Scanner reliability | Capture workflow | Scanner launch, permissions / Play services handling, multi-page capture, cancellation, save and reopen PDF | Tested on physical Android devices; errors are understandable |
+| 3. Document library | Everyday management | Search, sorting, folders, favorites, metadata integrity, batch actions | Reliable with many files and app restarts |
+| 4. PDF toolkit | Core PDF workflows | Merge, split, rotate, reorder, watermark, numbering, optimize, image export | Real-file tests; source preservation; clear failure handling |
+| 5. Image and page editing | Better scan quality | Crop, rotate, page reorder/delete, filters, perspective correction | Repeatable page editing with preview and undo/cancel |
+| 6. OCR | Searchable content | Text extraction, language support, searchable PDF and text search | Accuracy and offline behaviour measured on sample documents |
+| 7. Specialized capture | Document types | ID cards, receipts, books, business cards, QR codes | Each workflow has a defined output and device tests |
+| 8. Optional AI | Document understanding | Ask questions, summaries, translation, structured extraction | Consent, privacy controls, quality evaluation, and cost model documented |
+| 9. Release readiness | Production quality | Accessibility, performance, security review, compatibility, crash handling, release signing | Release checklist complete; signed release build verified |
 
-## Current implementation
+### Immediate priorities
 
-Implemented in the Flutter Android app:
+1. Make the scanner launch and save flow reliable on real Android devices.
+2. Verify every existing PDF tool with sample files and edge cases.
+3. Add automated tests for document metadata, file operations, and PDF workflow validation.
+4. Improve document search and add safe batch actions.
+5. Only then expand into OCR and advanced editing.
 
-- Material 3 navigation with Home, Documents, Tools, Activity, and Settings destinations.
-- Local document import, private app storage, search, type filters, sorting, rename, share, delete, file details, favorites, and folders.
-- In-app PDF viewing.
-- Android ML Kit document scanner integration with multi-page PDF output and gallery import.
-- Images-to-PDF conversion.
-- PDF merge, page-range split, lossless optimization, rotation, custom page ordering, text watermarking, and page-to-PNG export.
-- GitHub Actions workflow for formatting, static analysis, widget tests, and debug APK artifacts.
+## Quality and engineering principles
 
-Some listed workflows still require validation on physical Android devices and with a range of real-world PDFs. OCR, password protection, digital signing, and additional editor functions remain planned rather than shipped.
+- Inspect the existing implementation before changing it.
+- Keep changes focused and avoid unrelated rewrites.
+- Run Dart formatting, Flutter analysis, automated tests, and an Android build after meaningful changes.
+- Test critical flows on physical Android devices; CI cannot prove camera, scanner, storage-provider, or device-specific behaviour.
+- Test empty files, unsupported formats, malformed PDFs, large documents, duplicate names, low storage, cancelled pickers, and permission failures.
+- Preserve originals. Generated or transformed files should have clear names and destinations.
+- Avoid blocking the UI during expensive processing.
+- Do not commit API keys, credentials, private documents, or user data.
+- Check dependency licenses and maintenance status.
+- Clearly label unfinished or network-dependent features.
+- Do not claim a feature or build is verified until the relevant checks have actually passed.
 
-## Project status
+## Build and run
 
-**Current stage:** Android MVP feature development and integration testing.  
-**Latest verified build:** see the GitHub Actions workflow runs for the exact commit and artifact status.  
-**Next milestone:** consolidate feature checks, test document edge cases, and improve the scanner and PDF editing experience.
+### Requirements
+
+- Flutter SDK on the stable channel.
+- Dart SDK compatible with the constraint in `pubspec.yaml`.
+- Android Studio or Android SDK command-line tools.
+- A configured Android emulator or physical Android device.
+- For scanner testing: a supported Android device with Google Play services.
+
+### Commands
+
+Clone the repository and enter the project directory:
+
+```bash
+git clone https://github.com/VegirajuMahaveerVarma/DocuCraft.git
+cd DocuCraft
+```
+
+Install dependencies and run static analysis/tests:
+
+```bash
+flutter pub get
+dart format .
+flutter analyze
+flutter test
+```
+
+Run on a connected Android device or emulator:
+
+```bash
+flutter devices
+flutter run
+```
+
+Build a local debug APK:
+
+```bash
+flutter build apk --debug
+```
+
+The generated APK is normally located at:
+
+```text
+build/app/outputs/flutter-apk/app-debug.apk
+```
+
+The repository CI currently generates the Android platform host during its workflow. If the Android platform folder is not present in a local checkout, generate it before running Android commands:
+
+```bash
+flutter create --platforms=android --org=com.docucraft --project-name=docucraft .
+```
+
+The CI workflow applies the required scanner host activity configuration after generating the Android host. Keep local Android host configuration aligned with the workflow when testing the scanner.
+
+## CI and APK builds
+
+GitHub Actions workflow: [Flutter CI](.github/workflows/flutter-ci.yml)
+
+On pushes and pull requests to `main`, the workflow:
+
+1. Sets up Flutter stable.
+2. Generates the Android host project.
+3. Installs dependencies.
+4. Checks formatting.
+5. Runs Flutter static analysis.
+6. Runs automated tests.
+7. Builds a debug APK.
+8. Uploads the APK as the `docucraft-debug-apk` artifact.
+
+Artifacts are temporary CI outputs and expire according to the workflow retention setting. A successful CI build confirms the automated pipeline, not complete physical-device validation or production readiness.
+
+## Known limitations and next priorities
+
+- Android scanner behaviour must be validated on physical devices, including scanner launch, cancellation, gallery import, multi-page capture, and saving.
+- PDF processing libraries may behave differently across unusual, encrypted, damaged, or very large PDFs; compatibility needs systematic tests.
+- The current document search and organization experience is an MVP and can be expanded.
+- OCR, password protection, digital signing, and AI assistance are not currently shipped.
+- The project does not yet claim production-grade cloud sync, backup, or cross-device account support.
+- A debug APK is for development/testing and is not a substitute for a signed release build.
 
 ---
 
-DocuCraft aims to be a polished, privacy-conscious document workspace with a useful set of accessible core tools.
+**DocuCraft's direction:** make document workflows feel like one coherent product—easy to use, careful with privacy, dependable with real files, and transparent about what is ready and what is still being built.
