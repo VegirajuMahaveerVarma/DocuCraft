@@ -65,6 +65,50 @@ class _DocumentsScreenState extends State<DocumentsScreen> {
     }
   }
 
+  Future<void> _renameDocument(LocalDocument document) async {
+    final controller = TextEditingController(text: document.name);
+    final value = await showDialog<String>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        title: const Text('Rename document'),
+        content: TextField(controller: controller, autofocus: true),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(dialogContext), child: const Text('Cancel')),
+          FilledButton(onPressed: () => Navigator.pop(dialogContext, controller.text), child: const Text('Save')),
+        ],
+      ),
+    );
+    controller.dispose();
+    if (value == null || value.trim().isEmpty || !mounted) return;
+    try {
+      final docs = await _store.renameDocument(document, value);
+      if (mounted) setState(() => _documents = docs);
+    } catch (error) {
+      if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('Rename failed: $error')));
+    }
+  }
+
+  Future<void> _deleteDocument(LocalDocument document) async {
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        title: const Text('Delete document?'),
+        content: const Text('This removes the copied file from DocuCraft storage.'),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(dialogContext, false), child: const Text('Cancel')),
+          FilledButton(onPressed: () => Navigator.pop(dialogContext, true), child: const Text('Delete')),
+        ],
+      ),
+    );
+    if (confirmed != true) return;
+    try {
+      final docs = await _store.deleteDocument(document);
+      if (mounted) setState(() => _documents = docs);
+    } catch (error) {
+      if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('Delete failed: $error')));
+    }
+  }
+
   Future<void> _importDocuments() async {
     if (_importing) return;
     setState(() {
@@ -198,6 +242,8 @@ class _DocumentsScreenState extends State<DocumentsScreen> {
                             return _DocumentTile(
                               document: document,
                               onTap: () => _openDocument(document),
+                              onRename: () => _renameDocument(document),
+                              onDelete: () => _deleteDocument(document),
                             );
                           },
                         ),
@@ -298,10 +344,12 @@ class _EmptyLibrary extends StatelessWidget {
 }
 
 class _DocumentTile extends StatelessWidget {
-  const _DocumentTile({required this.document, required this.onTap});
+  const _DocumentTile({required this.document, required this.onTap, required this.onRename, required this.onDelete});
 
   final LocalDocument document;
   final VoidCallback onTap;
+  final VoidCallback onRename;
+  final VoidCallback onDelete;
 
   @override
   Widget build(BuildContext context) {
@@ -362,7 +410,17 @@ class _DocumentTile extends StatelessWidget {
                   ],
                 ),
               ),
-              const Icon(Icons.open_in_new_rounded, color: AppColors.mutedInk),
+              PopupMenuButton<String>(
+                tooltip: 'Document actions',
+                onSelected: (action) {
+                  if (action == 'rename') onRename();
+                  if (action == 'delete') onDelete();
+                },
+                itemBuilder: (context) => const [
+                  PopupMenuItem(value: 'rename', child: Text('Rename')),
+                  PopupMenuItem(value: 'delete', child: Text('Delete')),
+                ],
+              ),
             ],
           ),
         ),
