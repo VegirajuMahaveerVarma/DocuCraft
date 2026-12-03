@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:open_filex/open_filex.dart';
 
 import '../../app/theme/app_colors.dart';
 import 'data/local_document_store.dart';
@@ -46,6 +47,21 @@ class _DocumentsScreenState extends State<DocumentsScreen> {
         _loading = false;
         _error = 'Could not load your local document library.';
       });
+    }
+  }
+
+  Future<void> _openDocument(LocalDocument document) async {
+    try {
+      final result = await OpenFilex.open(document.path);
+      if (!mounted || result.type == ResultType.done) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('Could not open file: ${result.message}')),
+      );
+    } catch (_) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('No compatible app could open this file.')),
+      );
     }
   }
 
@@ -179,12 +195,16 @@ class _DocumentsScreenState extends State<DocumentsScreen> {
                           separatorBuilder: (_, __) => const SizedBox(height: 10),
                           itemBuilder: (context, index) {
                             final document = visibleDocuments[index];
-                            return _DocumentTile(document: document);
+                            return _DocumentTile(
+                              document: document,
+                              onTap: () => _openDocument(document),
+                            );
                           },
                         ),
             ),
           ],
         ),
+      ),
       ),
     );
   }
@@ -278,9 +298,10 @@ class _EmptyLibrary extends StatelessWidget {
 }
 
 class _DocumentTile extends StatelessWidget {
-  const _DocumentTile({required this.document});
+  const _DocumentTile({required this.document, required this.onTap});
 
   final LocalDocument document;
+  final VoidCallback onTap;
 
   @override
   Widget build(BuildContext context) {
@@ -295,7 +316,12 @@ class _DocumentTile extends StatelessWidget {
         ? '${(document.sizeBytes / 1024).toStringAsFixed(0)} KB'
         : '${(document.sizeBytes / (1024 * 1024)).toStringAsFixed(1)} MB';
 
-    return Container(
+    return Material(
+      color: Colors.transparent,
+      child: InkWell(
+        onTap: onTap,
+        borderRadius: BorderRadius.circular(18),
+        child: Container(
       padding: const EdgeInsets.all(14),
       decoration: BoxDecoration(
         color: Theme.of(context).colorScheme.surface,
