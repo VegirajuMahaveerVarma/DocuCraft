@@ -6,8 +6,8 @@ DocuCraft is an offline-first Android document productivity application. It brin
 
 ## Product principles
 
-- **Free for everyone:** no subscriptions, premium feature locks, watermarks, or artificial scanning limits.
-- **Offline-first:** essential scanning, PDF, OCR, and document-management workflows should work without an internet connection.
+- **Accessible core tools:** aim to keep everyday document workflows usable without requiring a subscription, subject to operating, licensing, and maintenance costs.
+- **Offline-first direction:** keep document processing on-device wherever practical; network-dependent features must be clearly identified.
 - **Privacy by default:** documents stay on-device unless the user explicitly chooses an optional cloud service.
 - **Quality over quantity:** ship reliable, tested functionality instead of presenting unfinished features as complete.
 
@@ -127,12 +127,26 @@ Android application ID: `com.docucraft.docucraft`
 
 Start by inspecting the available Flutter, Dart, Android SDK, Java/Kotlin, and device environment. Then establish Phase 1, implement the design tokens and navigation, and document verification results.
 
+## Current implementation
+
+Implemented in the Flutter Android app:
+
+- Material 3 navigation with Home, Documents, Tools, Activity, and Settings destinations.
+- Local document import, private app storage, search, type filters, sorting, rename, share, delete, file details, favorites, and folders.
+- In-app PDF viewing.
+- Android ML Kit document scanner integration with multi-page PDF output and gallery import.
+- Images-to-PDF conversion.
+- PDF merge, page-range split, lossless optimization, rotation, custom page ordering, text watermarking, and page-to-PNG export.
+- GitHub Actions workflow for formatting, static analysis, widget tests, and debug APK artifacts.
+
+Some listed workflows still require validation on physical Android devices and with a range of real-world PDFs. OCR, password protection, digital signing, and additional editor functions remain planned rather than shipped.
+
 ## Project status
 
-**Current repository state:** initial README and project brief.  
-**Implementation status:** not yet verified.  
-**Next milestone:** Phase 1 — foundation.
+**Current stage:** Android MVP feature development and integration testing.  
+**Latest verified build:** see the GitHub Actions workflow runs for the exact commit and artifact status.  
+**Next milestone:** consolidate feature checks, test document edge cases, and improve the scanner and PDF editing experience.
 
 ---
 
-DocuCraft is intended to be a beautiful, reliable, privacy-focused, completely free document productivity application.
+DocuCraft aims to be a polished, privacy-conscious document workspace with a useful set of accessible core tools.
