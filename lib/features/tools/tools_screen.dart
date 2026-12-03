@@ -4,9 +4,11 @@ import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
 import 'package:pdf/pdf.dart';
 import 'package:pdf/widgets.dart' as pw;
+import 'package:pdf_document/pdf_document.dart';
 
 import '../../app/theme/app_colors.dart';
 import '../documents/data/local_document_store.dart';
+import 'data/pdf_tools_service.dart';
 
 class ToolsScreen extends StatefulWidget {
   const ToolsScreen({super.key});
@@ -17,50 +19,145 @@ class ToolsScreen extends StatefulWidget {
 
 class _ToolsScreenState extends State<ToolsScreen> {
   final LocalDocumentStore _store = LocalDocumentStore();
-  bool _creatingPdf = false;
+  final PdfToolsService _pdfTools = PdfToolsService();
+  String? _working;
+
+  bool get _busy => _working != null;
+
+  Future<List<PlatformFile>> _pickPdfs({bool multiple = false}) async {
+    return FilePicker.pickFiles(
+      type: FileType.custom,
+      allowedExtensions: ['pdf'],
+    );
+  }
 
   Future<void> _createPdfFromImages() async {
-    if (_creatingPdf) return;
-    try {
+    await _run('Creating PDF', () async {
       final selection = await FilePicker.pickFiles(
         type: FileType.custom,
         allowedExtensions: ['jpg', 'jpeg', 'png', 'webp'],
       );
-      if (selection.isEmpty || !mounted) return;
-
-      setState(() => _creatingPdf = true);
+      if (selection.isEmpty) return;
       final pdf = pw.Document();
       for (final selected in selection) {
         final Uint8List bytes = await selected.readAsBytes();
-        if (bytes.isEmpty) {
-          throw StateError('Could not read ${selected.name}. Please choose another image.');
-        }
+        if (bytes.isEmpty) throw StateError('Could not read ${selected.name}.');
         final image = pw.MemoryImage(bytes);
         pdf.addPage(
           pw.Page(
             pageFormat: PdfPageFormat.a4,
             margin: const pw.EdgeInsets.all(24),
-            build: (_) => pw.Center(
-              child: pw.Image(image, fit: pw.BoxFit.contain),
-            ),
+            build: (_) => pw.Center(child: pw.Image(image, fit: pw.BoxFit.contain)),
           ),
         );
       }
-
       final name = 'Images_${DateTime.now().millisecondsSinceEpoch}.pdf';
       await _store.saveGeneratedPdf(await pdf.save(), name);
-      if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text('Created $name and saved it to Documents.')),
+      _success('Created $name in Documents.');
+    });
+  }
+
+  Future<void> _mergePdfs() async {
+    await _run('Merging PDFs', () async {
+      final files = await _pickPdfs(multiple: true);
+      if (files.length < 2) {
+        if (files.isNotEmpty) _success('Select at least two PDF files to merge.');
+        return;
+      }
+      final inputs = <Uint8List>[];
+      for (final file in files) {
+        inputs.add(await file.readAsBytes());
+      }
+      final merged = _pdfTools.merge(inputs);
+      final name = 'Merged_${DateTime.now().millisecondsSinceEpoch}.pdf';
+      await _store.saveGeneratedPdf(merged, name);
+      _success('Merged ${files.length} PDFs into $name.');
+    });
+  }
+
+  Future<void> _splitPdf() async {
+    await _run('Splitting PDF', () async {
+      final files = await _pickPdfs();
+      if (files.isEmpty) return;
+      final source = await files.first.readAsBytes();
+      final document = PdfDocument.open(source);
+      final pageCount = document.pageCount;
+      final controller = TextEditingController(text: '1-$pageCount');
+      final expression = await showDialog<String>(
+        context: context,
+        builder: (dialogContext) => AlertDialog(
+          title: const Text('Split PDF'),
+          content: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text('This PDF has $pageCount pages. Enter page ranges; each comma-separated range becomes a separate PDF.'),
+              const SizedBox(height: 14),
+              TextField(
+                controller: controller,
+                autofocus: true,
+                decoration: const InputDecoration(
+                  labelText: 'Page ranges',
+                  hintText: '1-3, 4, 5-8',
+                  border: OutlineInputBorder(),
+                ),
+              ),
+              const SizedBox(height: 8),
+              Text('Example: 1-3, 5 creates two files.', style: Theme.of(dialogContext).textTheme.bodySmall),
+            ],
+          ),
+          actions: [
+            TextButton(onPressed: () => Navigator.pop(dialogContext), child: const Text('Cancel')),
+            FilledButton(onPressed: () => Navigator.pop(dialogContext, controller.text.trim()), child: const Text('Split')),
+          ],
+        ),
       );
+      controller.dispose();
+      if (expression == null || expression.isEmpty) return;
+      final parts = _pdfTools.split(source, expression);
+      for (var i = 0; i < parts.length; i++) {
+        final name = 'Split_${DateTime.now().millisecondsSinceEpoch}_${i + 1}.pdf';
+        await _store.saveGeneratedPdf(parts[i], name);
+      }
+      _success('Created ${parts.length} PDF files in Documents.');
+    });
+  }
+
+  Future<void> _compressPdf() async {
+    await _run('Optimizing PDF', () async {
+      final files = await _pickPdfs();
+      if (files.isEmpty) return;
+      final source = await files.first.readAsBytes();
+      final compressed = _pdfTools.compress(source);
+      final name = 'Optimized_${DateTime.now().millisecondsSinceEpoch}.pdf';
+      await _store.saveGeneratedPdf(compressed, name);
+      final saved = source.length - compressed.length;
+      final message = saved > 0
+          ? 'Saved $name — reduced by ${(saved / source.length * 100).toStringAsFixed(1)}%.'
+          : 'Saved $name. The PDF was already optimized; its size did not increase.';
+      _success(message);
+    });
+  }
+
+  Future<void> _run(String label, Future<void> Function() action) async {
+    if (_busy) return;
+    setState(() => _working = label);
+    try {
+      await action();
     } catch (error) {
-      if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text('Could not create PDF: $error')),
-      );
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text('$label failed: $error')),
+        );
+      }
     } finally {
-      if (mounted) setState(() => _creatingPdf = false);
+      if (mounted) setState(() => _working = null);
     }
+  }
+
+  void _success(String message) {
+    if (!mounted) return;
+    ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(message)));
   }
 
   @override
@@ -74,11 +171,11 @@ class _ToolsScreenState extends State<ToolsScreen> {
               Text('Tools', style: Theme.of(context).textTheme.headlineMedium?.copyWith(fontWeight: FontWeight.w800, letterSpacing: -0.8)),
               const SizedBox(height: 6),
               Text('Useful document tools in one place.', style: Theme.of(context).textTheme.bodyLarge?.copyWith(color: AppColors.mutedInk)),
-              if (_creatingPdf) ...[
+              if (_busy) ...[
                 const SizedBox(height: 16),
                 const LinearProgressIndicator(),
                 const SizedBox(height: 6),
-                Text('Creating your PDF…', style: Theme.of(context).textTheme.bodySmall?.copyWith(color: AppColors.mutedInk)),
+                Text('$_working…', style: Theme.of(context).textTheme.bodySmall?.copyWith(color: AppColors.mutedInk)),
               ],
               const SizedBox(height: 26),
               _ToolSection(title: 'Convert', tools: [
@@ -86,15 +183,15 @@ class _ToolsScreenState extends State<ToolsScreen> {
                 const _ToolData('PDF to images', Icons.image_outlined, 'Export pages as images'),
               ]),
               const SizedBox(height: 22),
-              const _ToolSection(title: 'Organize', tools: [
-                _ToolData('Merge PDF', Icons.call_merge_rounded, 'Combine multiple PDF files'),
-                _ToolData('Split PDF', Icons.call_split_rounded, 'Separate pages into files'),
-                _ToolData('Rotate pages', Icons.rotate_right_rounded, 'Change page orientation'),
-                _ToolData('Reorder pages', Icons.reorder_rounded, 'Arrange pages in the right order'),
+              _ToolSection(title: 'Organize', tools: [
+                _ToolData('Merge PDF', Icons.call_merge_rounded, 'Combine PDFs without rasterizing pages', _mergePdfs),
+                _ToolData('Split PDF', Icons.call_split_rounded, 'Extract page ranges into separate PDFs', _splitPdf),
+                const _ToolData('Rotate pages', Icons.rotate_right_rounded, 'Change page orientation'),
+                const _ToolData('Reorder pages', Icons.reorder_rounded, 'Arrange pages in the right order'),
               ]),
               const SizedBox(height: 22),
-              const _ToolSection(title: 'Optimize', tools: [
-                _ToolData('Compress PDF', Icons.compress_rounded, 'Reduce file size'),
+              _ToolSection(title: 'Optimize', tools: [
+                _ToolData('Compress PDF', Icons.compress_rounded, 'Lossless PDF optimization', _compressPdf),
               ]),
               const SizedBox(height: 22),
               const _ToolSection(title: 'Read & secure', tools: [
@@ -103,7 +200,7 @@ class _ToolsScreenState extends State<ToolsScreen> {
                 _ToolData('Sign PDF', Icons.draw_outlined, 'Add a signature to a document'),
               ]),
               const SizedBox(height: 18),
-              Text('More tools are being added as their processing engines are implemented and tested.', style: Theme.of(context).textTheme.bodySmall?.copyWith(color: AppColors.mutedInk)),
+              Text('PDF merge, split and lossless optimization run on-device. Other tools will be enabled as their processing engines are completed.', style: Theme.of(context).textTheme.bodySmall?.copyWith(color: AppColors.mutedInk)),
             ]),
           ),
         ],
