@@ -123,7 +123,7 @@ class LocalDocumentStore {
     if (trimmedName.isEmpty) {
       throw ArgumentError.value(newName, 'newName', 'Name cannot be empty.');
     }
-    if (trimmedName.contains('/') || trimmedName.contains(r'\\')) {
+    if (trimmedName.contains('/') || trimmedName.contains(String.fromCharCode(92))) {
       throw ArgumentError.value(newName, 'newName', 'Name cannot contain path separators.');
     }
 
@@ -139,9 +139,8 @@ class LocalDocumentStore {
     if (await target.exists()) {
       throw FileSystemException('A file with that name already exists.');
     }
-    await source.rename(target.path);
-
     final documents = await loadDocuments();
+    await source.rename(target.path);
     final updated = documents
         .map((item) => item.id == document.id
             ? LocalDocument(
