@@ -77,12 +77,21 @@ class PdfToolsService {
     if (trimmedNote.isEmpty) {
       throw ArgumentError('Enter some note text.');
     }
-    return _rewrite(source, (editor) => editor.addWatermark(
-      trimmedNote,
-      pages: PdfPages.single(pageNumber - 1),
-      style: const PdfWatermarkStyle(fontSize: 12, opacity: 1),
-      position: const PdfWatermarkPosition.corner(PdfCorner.bottomRight),
-    ));
+    final selectedCorner = switch (corner) {
+      'topLeft' => PdfCorner.topLeft,
+      'topRight' => PdfCorner.topRight,
+      'bottomLeft' => PdfCorner.bottomLeft,
+      _ => PdfCorner.bottomRight,
+    };
+    return _rewrite(
+      source,
+      (editor) => editor.addWatermark(
+        trimmedNote,
+        pages: PdfPages.single(pageNumber - 1),
+        style: const PdfWatermarkStyle(fontSize: 12, opacity: 1),
+        position: PdfWatermarkPosition.corner(selectedCorner),
+      ),
+    );
   }
 
   Future<Uint8List> _rewrite(
