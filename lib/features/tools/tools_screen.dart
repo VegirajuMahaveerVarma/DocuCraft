@@ -14,6 +14,7 @@ import '../documents/data/local_document_store.dart';
 import 'data/pdf_tools_service.dart';
 import 'data/ocr_service.dart';
 import 'data/image_edit_service.dart';
+import 'data/searchable_pdf_service.dart';
 
 class ToolsScreen extends StatefulWidget {
   const ToolsScreen({super.key});
@@ -27,6 +28,7 @@ class _ToolsScreenState extends State<ToolsScreen> {
   final PdfToolsService _pdfTools = PdfToolsService();
   final OcrService _ocr = OcrService();
   final ImageEditService _imageEditor = ImageEditService();
+  final SearchablePdfService _searchablePdf = SearchablePdfService();
   String? _working;
 
   bool get _busy => _working != null;
@@ -368,6 +370,40 @@ class _ToolsScreenState extends State<ToolsScreen> {
     });
   }
 
+  Future<void> _createSearchablePdf() async {
+    await _run('Creating searchable PDF', () async {
+      final selection = await FilePicker.pickFiles(
+        type: FileType.custom,
+        allowedExtensions: ['pdf', 'png', 'jpg', 'jpeg', 'webp'],
+      );
+      if (selection.isEmpty) return;
+      final file = selection.first;
+      final extension = file.extension?.toLowerCase() ?? '';
+      final List<Uint8List> pages;
+      if (extension == 'pdf') {
+        pages = await _pdfTools.renderPages(await file.readAsBytes());
+      } else {
+        pages = [await file.readAsBytes()];
+      }
+      if (pages.isEmpty) throw StateError('No pages could be rendered.');
+      final results = <RecognizedText>[];
+      for (var index = 0; index < pages.length; index++) {
+        results.add(await _ocr.recognizeImageDetailedBytes(pages[index]));
+      }
+      if (results.every((result) => result.text.trim().isEmpty)) {
+        _success('No readable text was detected. Try a clearer scan.');
+        return;
+      }
+      final output = await _searchablePdf.create(
+        pageImages: pages,
+        recognition: results,
+      );
+      final name = 'Searchable_${DateTime.now().millisecondsSinceEpoch}.pdf';
+      await _store.saveGeneratedPdf(output, name);
+      _success('Created searchable PDF $name. Original kept unchanged.');
+    });
+  }
+
   Future<void> _extractText() async {
     await _run('Extracting text', () async {
       final script = await showDialog<TextRecognitionScript>(
@@ -694,6 +730,7 @@ class _ToolsScreenState extends State<ToolsScreen> {
               const SizedBox(height: 22),
               _ToolSection(title: 'Read & secure', tools: [
                 _ToolData('Extract text (OCR)', Icons.text_snippet_outlined, 'Recognize text in images and PDF pages', _extractText),
+                _ToolData('Searchable PDF', Icons.manage_search_rounded, 'Keep scanned pages and add a selectable OCR text layer', _createSearchablePdf),
                 _ToolData('Protect PDF', Icons.lock_outline_rounded, 'Add a password to a PDF'),
                 _ToolData('Sign PDF', Icons.draw_outlined, 'Add a signature to a document'),
               ]),
