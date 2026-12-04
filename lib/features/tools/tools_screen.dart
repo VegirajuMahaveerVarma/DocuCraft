@@ -270,6 +270,78 @@ class _ToolsScreenState extends State<ToolsScreen> {
     });
   }
 
+  Future<void> _addPageNote() async {
+    await _run('Adding page note', () async {
+      final files = await _pickPdfs();
+      if (files.isEmpty) return;
+      final source = await files.first.readAsBytes();
+      final info = documentPdf.PdfDocument.open(source);
+      final pageCount = info.pageCount;
+      final pageController = TextEditingController(text: '1');
+      final noteController = TextEditingController();
+      final input = await showDialog<({int page, String note})>(
+        context: context,
+        builder: (dialogContext) => AlertDialog(
+          title: const Text('Add page note'),
+          content: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Text('Add a note to one page of this $pageCount-page PDF. The note is stamped at the bottom-right.'),
+              const SizedBox(height: 12),
+              TextField(
+                controller: pageController,
+                keyboardType: TextInputType.number,
+                decoration: const InputDecoration(
+                  labelText: 'Page number',
+                  border: OutlineInputBorder(),
+                ),
+              ),
+              const SizedBox(height: 12),
+              TextField(
+                controller: noteController,
+                autofocus: true,
+                maxLength: 120,
+                maxLines: 2,
+                decoration: const InputDecoration(
+                  labelText: 'Note text',
+                  hintText: 'Reviewed, approved, follow up…',
+                  border: OutlineInputBorder(),
+                ),
+              ),
+            ],
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(dialogContext),
+              child: const Text('Cancel'),
+            ),
+            FilledButton(
+              onPressed: () {
+                final page = int.tryParse(pageController.text.trim());
+                final note = noteController.text.trim();
+                if (page == null || page < 1 || page > pageCount || note.isEmpty) return;
+                Navigator.pop(dialogContext, (page: page, note: note));
+              },
+              child: const Text('Add note'),
+            ),
+          ],
+        ),
+      );
+      pageController.dispose();
+      noteController.dispose();
+      if (input == null) return;
+      final annotated = await _pdfTools.addPageNote(
+        source,
+        pageNumber: input.page,
+        pageCount: pageCount,
+        note: input.note,
+      );
+      final name = 'Annotated_${DateTime.now().millisecondsSinceEpoch}.pdf';
+      await _store.saveGeneratedPdf(annotated, name);
+      _success('Saved annotated copy as $name. Original kept unchanged.');
+    });
+  }
+
   Future<void> _numberPdfPages() async {
     await _run('Adding page numbers', () async {
       final files = await _pickPdfs();
@@ -592,6 +664,7 @@ class _ToolsScreenState extends State<ToolsScreen> {
               _ToolSection(title: 'Optimize', tools: [
                 _ToolData('Compress PDF', Icons.compress_rounded, 'Lossless PDF optimization', _compressPdf),
                 _ToolData('Add watermark', Icons.branding_watermark_outlined, 'Stamp text across every page', _watermarkPdf),
+                _ToolData('Add page note', Icons.sticky_note_2_outlined, 'Stamp a note on a selected page', _addPageNote),
                 _ToolData('Add page numbers', Icons.format_list_numbered_rounded, 'Number every page automatically', _numberPdfPages),
               ]),
               const SizedBox(height: 22),
