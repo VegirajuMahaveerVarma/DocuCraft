@@ -382,7 +382,13 @@ class _ToolsScreenState extends State<ToolsScreen> {
       final extension = file.extension?.toLowerCase() ?? '';
       final List<Uint8List> pages;
       if (extension == 'pdf') {
-        pages = await _pdfTools.renderPages(await file.readAsBytes());
+        final source = await file.readAsBytes();
+        final pageCount = documentPdf.PdfDocument.open(source).pageCount;
+        if (pageCount > 50) {
+          _success('Searchable PDF creation is limited to 50 pages per operation to protect device memory.');
+          return;
+        }
+        pages = await _pdfTools.renderPages(source);
       } else {
         pages = [await file.readAsBytes()];
       }
