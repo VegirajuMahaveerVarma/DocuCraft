@@ -14,6 +14,7 @@ class ImageEditService {
     double brightness = 1,
     double contrast = 1,
     bool cropCenter = false,
+    double? cropAspectRatio,
     int? resizeWidth,
   }) {
     if (source.isEmpty) {
@@ -38,7 +39,25 @@ class ImageEditService {
       }
       result = img.copyRotate(result, angle: straightenDegrees);
     }
-    if (cropCenter) {
+    if (cropAspectRatio != null) {
+      if (!cropAspectRatio.isFinite || cropAspectRatio <= 0) {
+        throw ArgumentError('Crop aspect ratio must be a positive finite number.');
+      }
+      final sourceRatio = result.width / result.height;
+      final width = sourceRatio > cropAspectRatio
+          ? (result.height * cropAspectRatio).round().clamp(1, result.width)
+          : result.width;
+      final height = sourceRatio > cropAspectRatio
+          ? result.height
+          : (result.width / cropAspectRatio).round().clamp(1, result.height);
+      result = img.copyCrop(
+        result,
+        x: (result.width - width) ~/ 2,
+        y: (result.height - height) ~/ 2,
+        width: width,
+        height: height,
+      );
+    } else if (cropCenter) {
       final width = (result.width * 0.9).round().clamp(1, result.width);
       final height = (result.height * 0.9).round().clamp(1, result.height);
       result = img.copyCrop(
