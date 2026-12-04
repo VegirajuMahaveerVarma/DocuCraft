@@ -579,6 +579,7 @@ class _ToolsScreenState extends State<ToolsScreen> {
       var gray = false;
       var blackWhite = false;
       var crop = false;
+      double? cropAspectRatio;
       var brightness = 1.0;
       var contrast = 1.0;
       final decoded = img.decodeImage(original);
@@ -599,6 +600,7 @@ class _ToolsScreenState extends State<ToolsScreen> {
                 brightness: brightness,
                 contrast: contrast,
                 cropCenter: crop,
+                cropAspectRatio: cropAspectRatio,
                 resizeWidth: resizeWidth == decoded.width ? null : resizeWidth,
               );
             }
@@ -653,11 +655,27 @@ class _ToolsScreenState extends State<ToolsScreen> {
                               refresh();
                             }),
                           ),
+                          for (final option in <(String, double?)>[
+                            ('Original', null),
+                            ('Square', 1),
+                            ('4:3', 4 / 3),
+                            ('16:9', 16 / 9),
+                          ])
+                            ChoiceChip(
+                              label: Text(option.$1),
+                              selected: cropAspectRatio == option.$2 && !crop,
+                              onSelected: (_) => setEditorState(() {
+                                crop = false;
+                                cropAspectRatio = option.$2;
+                                refresh();
+                              }),
+                            ),
                           FilterChip(
-                            label: const Text('Center crop'),
+                            label: const Text('Trim edges'),
                             selected: crop,
                             onSelected: (value) => setEditorState(() {
                               crop = value;
+                              cropAspectRatio = null;
                               refresh();
                             }),
                           ),
@@ -712,6 +730,7 @@ class _ToolsScreenState extends State<ToolsScreen> {
                           gray = false;
                           blackWhite = false;
                           crop = false;
+                          cropAspectRatio = null;
                           brightness = 1;
                           contrast = 1;
                           resizeWidth = decoded.width;
@@ -748,6 +767,7 @@ class _ToolsScreenState extends State<ToolsScreen> {
         brightness: brightness,
         contrast: contrast,
         cropCenter: crop,
+        cropAspectRatio: cropAspectRatio,
         resizeWidth: resizeWidth == decoded.width ? null : resizeWidth,
       );
       final name = 'Edited_${DateTime.now().millisecondsSinceEpoch}';
