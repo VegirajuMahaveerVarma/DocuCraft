@@ -104,6 +104,9 @@ class LocalDocumentStore {
     for (var index = 0; index < result.length; index++) {
       final file = result[index];
       final bytes = await file.readAsBytes();
+      if (bytes.isEmpty) {
+        throw FileSystemException('The selected file is empty.', file.name);
+      }
       final safeName = file.name.replaceAll(RegExp(r'[^a-zA-Z0-9._-]'), '_');
       final id = '${now.microsecondsSinceEpoch}_$index';
       final destination = File('${directory.path}/${id}_$safeName');
