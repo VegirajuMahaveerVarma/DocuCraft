@@ -370,6 +370,30 @@ class _ToolsScreenState extends State<ToolsScreen> {
 
   Future<void> _extractText() async {
     await _run('Extracting text', () async {
+      final script = await showDialog<TextRecognitionScript>(
+        context: context,
+        builder: (dialogContext) => AlertDialog(
+          title: const Text('Choose OCR script'),
+          content: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              for (final option in <(String, TextRecognitionScript)>[
+                ('English and Latin scripts', TextRecognitionScript.latin),
+                ('Hindi and Devanagari', TextRecognitionScript.devanagiri),
+                ('Chinese', TextRecognitionScript.chinese),
+                ('Japanese', TextRecognitionScript.japanese),
+                ('Korean', TextRecognitionScript.korean),
+              ])
+                ListTile(
+                  contentPadding: EdgeInsets.zero,
+                  title: Text(option.$1),
+                  onTap: () => Navigator.pop(dialogContext, option.$2),
+                ),
+            ],
+          ),
+        ),
+      );
+      if (script == null) return;
       final selection = await FilePicker.pickFiles(
         type: FileType.custom,
         allowedExtensions: ['pdf', 'png', 'jpg', 'jpeg', 'webp'],
@@ -381,12 +405,12 @@ class _ToolsScreenState extends State<ToolsScreen> {
       if (extension == 'pdf') {
         final pages = await _pdfTools.renderPages(await file.readAsBytes());
         if (pages.isEmpty) throw StateError('No pages could be read from this PDF.');
-        extracted = await _ocr.recognizeImages(pages);
+        extracted = await _ocr.recognizeImages(pages, script: script);
       } else {
         final path = file.path;
         extracted = path != null
-            ? await _ocr.recognizeImagePath(path)
-            : await _ocr.recognizeImageBytes(await file.readAsBytes());
+            ? await _ocr.recognizeImagePath(path, script: script)
+            : await _ocr.recognizeImageBytes(await file.readAsBytes(), script: script);
       }
       if (extracted.trim().isEmpty) {
         _success('No readable text was detected. Try a clearer image or scan.');
