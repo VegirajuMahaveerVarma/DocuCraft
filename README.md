@@ -98,7 +98,8 @@ Status labels are deliberate: **Implemented** means the feature exists in the cu
 - Export PDF pages as PNG images.
 - Keep a local activity history for supported document actions.
 - View document-library storage usage, including total file count, estimated file size, and PDF/image/other file breakdown.
-- Extract text from images and rendered PDF pages using on-device ML Kit OCR; copy the result or save it as a TXT file.
+- Extract text from images and rendered PDF pages using on-device ML Kit OCR; choose Latin, Devanagari, Chinese, Japanese, or Korean recognition scripts on Android; copy the result or save it as a TXT file.
+- Create searchable PDFs that retain rendered page images and add a low-visibility OCR text layer for text selection and search (Latin-script OCR).
 
 ### Integrated but needs device validation
 
@@ -108,7 +109,7 @@ Status labels are deliberate: **Implemented** means the feature exists in the cu
 
 ### Planned / not yet shipped
 
-- OCR and searchable PDF generation.
+- Additional OCR scripts on platforms other than Android, searchable text-layer support for non-Latin scripts, and accuracy validation across real-world scans.
 - Password protection and PDF signing.
 - Interactive freeform crop selection, straighten/perspective correction, undo/redo, and page enhancement controls.
 - Dedicated ID, receipt, book, business-card, and QR workflows.
@@ -216,11 +217,10 @@ The plan is milestone-based. Work should move forward when the current milestone
 
 ### Immediate priorities
 
-1. Make the scanner launch and save flow reliable on real Android devices.
-2. Verify every existing PDF tool with sample files and edge cases.
-3. Add automated tests for document metadata, file operations, and PDF workflow validation.
-4. Improve document search and add safe batch actions.
-5. Only then expand into OCR and advanced editing.
+1. Complete physical-device scanner validation and fix device-specific issues.
+2. Validate PDF and searchable-PDF output with representative real files, including malformed and large documents.
+3. Expand automated storage, OCR, and PDF regression tests.
+4. Add searchable content indexing to the document library.
 
 ## Quality and engineering principles
 
