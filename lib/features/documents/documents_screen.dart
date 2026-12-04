@@ -23,6 +23,7 @@ class _DocumentsScreenState extends State<DocumentsScreen> {
   String _sort = 'Newest';
   bool _loading = true;
   bool _importing = false;
+  final Set<String> _selectedIds = <String>{};
   String? _error;
 
   @override
@@ -208,7 +209,8 @@ class _DocumentsScreenState extends State<DocumentsScreen> {
   List<LocalDocument> get _visibleDocuments {
     final query = _searchController.text.trim().toLowerCase();
     return _documents.where((document) {
-      final matchesQuery = document.name.toLowerCase().contains(query);
+      final searchableText = '${document.name} ${document.extension} ${document.folder}'.toLowerCase();
+      final matchesQuery = query.isEmpty || searchableText.contains(query);
       final matchesFilter = switch (_filter) {
         'PDFs' => document.extension == 'pdf',
         'Images' => ['jpg', 'jpeg', 'png', 'webp'].contains(document.extension),
@@ -227,6 +229,131 @@ class _DocumentsScreenState extends State<DocumentsScreen> {
         }
         return b.importedAt.compareTo(a.importedAt);
       });
+  }
+
+  void _toggleSelection(LocalDocument document) {
+    setState(() {
+      if (!_selectedIds.add(document.id)) _selectedIds.remove(document.id);
+    });
+  }
+
+  void _clearSelection() => setState(_selectedIds.clear);
+
+  List<LocalDocument> get _selectedDocuments =>
+      _documents.where((item) => _selectedIds.contains(item.id)).toList();
+
+  Future<void> _shareSelected() async {
+    final selected = _selectedDocuments;
+    if (selected.isEmpty) return;
+    try {
+      await SharePlus.instance.share(
+        ShareParams(files: selected.map((item) => XFile(item.path, name: item.name)).toList()),
+      );
+    } catch (error) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text('Could not share selected files: $error')),
+        );
+      }
+    }
+  }
+
+  Future<void> _favoriteSelected() async {
+    final selected = _selectedDocuments;
+    try {
+      var documents = _documents;
+      for (final item in selected.where((item) => !item.isFavorite)) {
+        documents = await _store.toggleFavorite(item);
+      }
+      if (!mounted) return;
+      setState(() {
+        _documents = documents;
+        _selectedIds.clear();
+      });
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('Added ${selected.length} selected file(s) to favorites.')),
+      );
+    } catch (error) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text('Could not update favorites: $error')),
+        );
+      }
+    }
+  }
+
+  Future<void> _moveSelected() async {
+    final selected = _selectedDocuments;
+    final controller = TextEditingController(text: 'Unfiled');
+    final folder = await showDialog<String>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        title: const Text('Move selected files'),
+        content: TextField(
+          controller: controller,
+          autofocus: true,
+          decoration: const InputDecoration(labelText: 'Folder name'),
+        ),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(dialogContext), child: const Text('Cancel')),
+          FilledButton(onPressed: () => Navigator.pop(dialogContext, controller.text.trim()), child: const Text('Move')),
+        ],
+      ),
+    );
+    controller.dispose();
+    if (folder == null || folder.trim().isEmpty) return;
+    try {
+      var documents = _documents;
+      for (final item in selected) {
+        documents = await _store.moveToFolder(item, folder);
+      }
+      final folders = await _store.loadFolders();
+      if (!mounted) return;
+      setState(() {
+        _documents = documents;
+        _folders = folders;
+        _selectedIds.clear();
+      });
+    } catch (error) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text('Could not move selected files: $error')),
+        );
+      }
+    }
+  }
+
+  Future<void> _deleteSelected() async {
+    final selected = _selectedDocuments;
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        title: const Text('Delete selected files?'),
+        content: Text('This permanently removes ${selected.length} copied file(s) from DocuCraft storage.'),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(dialogContext, false), child: const Text('Cancel')),
+          FilledButton(onPressed: () => Navigator.pop(dialogContext, true), child: const Text('Delete')),
+        ],
+      ),
+    );
+    if (confirmed != true) return;
+    try {
+      var documents = _documents;
+      for (final item in selected) {
+        documents = await _store.deleteDocument(item);
+      }
+      if (!mounted) return;
+      setState(() {
+        _documents = documents;
+        _selectedIds.clear();
+      });
+    } catch (error) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text('Could not delete selected files: $error')),
+        );
+      }
+    }
   }
 
   void _showDetails(LocalDocument document) {
@@ -271,24 +398,38 @@ class _DocumentsScreenState extends State<DocumentsScreen> {
               children: [
                 Expanded(
                   child: Text(
-                    'Documents',
+                    _selectedIds.isEmpty ? 'Documents' : '${_selectedIds.length} selected',
                     style: Theme.of(context).textTheme.headlineMedium?.copyWith(
                           fontWeight: FontWeight.w800,
                           letterSpacing: -0.8,
                         ),
                   ),
                 ),
-                IconButton.filledTonal(
-                  tooltip: 'Import files',
-                  onPressed: _importing ? null : _importDocuments,
-                  icon: _importing
-                      ? const SizedBox(
-                          width: 20,
-                          height: 20,
-                          child: CircularProgressIndicator(strokeWidth: 2),
-                        )
-                      : const Icon(Icons.add_rounded),
-                ),
+                if (_selectedIds.isNotEmpty) ...[
+                  IconButton(tooltip: 'Select all visible', onPressed: () => setState(() => _selectedIds.addAll(visibleDocuments.map((item) => item.id))), icon: const Icon(Icons.select_all_rounded)),
+                  IconButton(tooltip: 'Share selected', onPressed: _shareSelected, icon: const Icon(Icons.share_rounded)),
+                  PopupMenuButton<String>(
+                    tooltip: 'Selected file actions',
+                    onSelected: (action) {
+                      if (action == 'favorite') _favoriteSelected();
+                      if (action == 'folder') _moveSelected();
+                      if (action == 'delete') _deleteSelected();
+                    },
+                    itemBuilder: (context) => const [
+                      PopupMenuItem(value: 'favorite', child: Text('Add to favorites')),
+                      PopupMenuItem(value: 'folder', child: Text('Move to folder')),
+                      PopupMenuItem(value: 'delete', child: Text('Delete selected')),
+                    ],
+                  ),
+                  IconButton(tooltip: 'Clear selection', onPressed: _clearSelection, icon: const Icon(Icons.close_rounded)),
+                ] else
+                  IconButton.filledTonal(
+                    tooltip: 'Import files',
+                    onPressed: _importing ? null : _importDocuments,
+                    icon: _importing
+                        ? const SizedBox(width: 20, height: 20, child: CircularProgressIndicator(strokeWidth: 2))
+                        : const Icon(Icons.add_rounded),
+                  ),
               ],
             ),
             const SizedBox(height: 6),
@@ -391,7 +532,10 @@ class _DocumentsScreenState extends State<DocumentsScreen> {
                             final document = visibleDocuments[index];
                             return _DocumentTile(
                               document: document,
-                              onTap: () => _openDocument(document),
+                              selected: _selectedIds.contains(document.id),
+                              onTap: () => _selectedIds.isNotEmpty ? _toggleSelection(document) : _openDocument(document),
+                              onLongPress: () => _toggleSelection(document),
+                              onSelect: () => _toggleSelection(document),
                               onRename: () => _renameDocument(document),
                               onDelete: () => _deleteDocument(document),
                               onShare: () => _shareDocument(document),
@@ -497,10 +641,13 @@ class _EmptyLibrary extends StatelessWidget {
 }
 
 class _DocumentTile extends StatelessWidget {
-  const _DocumentTile({required this.document, required this.onTap, required this.onRename, required this.onDelete, required this.onShare, required this.onDetails, required this.onFavorite, required this.onMoveToFolder});
+  const _DocumentTile({required this.document, required this.selected, required this.onTap, required this.onLongPress, required this.onSelect, required this.onRename, required this.onDelete, required this.onShare, required this.onDetails, required this.onFavorite, required this.onMoveToFolder});
 
   final LocalDocument document;
+  final bool selected;
   final VoidCallback onTap;
+  final VoidCallback onLongPress;
+  final VoidCallback onSelect;
   final VoidCallback onRename;
   final VoidCallback onDelete;
   final VoidCallback onShare;
@@ -525,16 +672,27 @@ class _DocumentTile extends StatelessWidget {
       color: Colors.transparent,
       child: InkWell(
         onTap: onTap,
+        onLongPress: onLongPress,
         borderRadius: BorderRadius.circular(18),
         child: Container(
           padding: const EdgeInsets.all(14),
           decoration: BoxDecoration(
             color: Theme.of(context).colorScheme.surface,
             borderRadius: BorderRadius.circular(18),
-            border: Border.all(color: AppColors.border),
+            border: Border.all(color: selected ? AppColors.primary : AppColors.border, width: selected ? 2 : 1),
           ),
           child: Row(
             children: [
+              if (selected)
+                Padding(
+                  padding: const EdgeInsets.only(right: 8),
+                  child: Icon(Icons.check_circle_rounded, color: AppColors.primary),
+                )
+              else
+                Padding(
+                  padding: const EdgeInsets.only(right: 8),
+                  child: Icon(Icons.circle_outlined, color: AppColors.border, size: 20),
+                ),
               Container(
                 width: 46,
                 height: 46,
