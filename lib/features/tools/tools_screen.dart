@@ -1,7 +1,9 @@
+import 'dart:convert';
 import 'dart:typed_data';
 
 import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:pdf/pdf.dart' as pdfgen;
 import 'package:pdf/widgets.dart' as pw;
 import 'package:pdf_document/pdf_document.dart' as documentPdf;
@@ -9,6 +11,7 @@ import 'package:pdf_document/pdf_document.dart' as documentPdf;
 import '../../app/theme/app_colors.dart';
 import '../documents/data/local_document_store.dart';
 import 'data/pdf_tools_service.dart';
+import 'data/ocr_service.dart';
 
 class ToolsScreen extends StatefulWidget {
   const ToolsScreen({super.key});
@@ -20,6 +23,7 @@ class ToolsScreen extends StatefulWidget {
 class _ToolsScreenState extends State<ToolsScreen> {
   final LocalDocumentStore _store = LocalDocumentStore();
   final PdfToolsService _pdfTools = PdfToolsService();
+  final OcrService _ocr = OcrService();
   String? _working;
 
   bool get _busy => _working != null;
@@ -286,6 +290,66 @@ class _ToolsScreenState extends State<ToolsScreen> {
         await _store.saveGeneratedFile(pages[i], name, extension: 'png');
       }
       _success('Exported ${pages.length} pages as PNG images to Documents.');
+    });
+  }
+
+  Future<void> _extractText() async {
+    await _run('Extracting text', () async {
+      final selection = await FilePicker.pickFiles(
+        type: FileType.custom,
+        allowedExtensions: ['pdf', 'png', 'jpg', 'jpeg', 'webp'],
+      );
+      if (selection.isEmpty) return;
+      final file = selection.first;
+      final extension = file.extension?.toLowerCase() ?? '';
+      final String extracted;
+      if (extension == 'pdf') {
+        final pages = await _pdfTools.renderPages(await file.readAsBytes());
+        if (pages.isEmpty) throw StateError('No pages could be read from this PDF.');
+        extracted = await _ocr.recognizeImages(pages);
+      } else {
+        final path = file.path;
+        extracted = path != null
+            ? await _ocr.recognizeImagePath(path)
+            : await _ocr.recognizeImageBytes(await file.readAsBytes());
+      }
+      if (extracted.trim().isEmpty) {
+        _success('No readable text was detected. Try a clearer image or scan.');
+        return;
+      }
+      final saved = await _store.saveGeneratedFile(
+        utf8.encode(extracted),
+        'OCR_${DateTime.now().millisecondsSinceEpoch}',
+        extension: 'txt',
+      );
+      if (!mounted) return;
+      await showDialog<void>(
+        context: context,
+        builder: (dialogContext) => AlertDialog(
+          title: const Text('Extracted text'),
+          content: SizedBox(
+            width: double.maxFinite,
+            child: SingleChildScrollView(
+              child: SelectableText(extracted),
+            ),
+          ),
+          actions: [
+            TextButton(
+              onPressed: () async {
+                await Clipboard.setData(ClipboardData(text: extracted));
+                if (dialogContext.mounted) Navigator.pop(dialogContext);
+                _success('Text copied to clipboard.');
+              },
+              child: const Text('Copy text'),
+            ),
+            FilledButton(
+              onPressed: () => Navigator.pop(dialogContext),
+              child: const Text('Done'),
+            ),
+          ],
+        ),
+      );
+      _success('Extracted text saved as ${saved.name}.');
     });
   }
 
