@@ -96,7 +96,8 @@ Status labels are deliberate: **Implemented** means the feature exists in the cu
 - Rotate PDF pages and reorder pages.
 - Add text watermarks and page numbers.
 - Export PDF pages as PNG images.
-- Keep a local activity history for supported document actions.\n- Extract text from images and rendered PDF pages using on-device ML Kit OCR; copy the result or save it as a TXT file.
+- Keep a local activity history for supported document actions.
+- View document-library storage usage, including total file count, estimated file size, and PDF/image/other file breakdown.\n- Extract text from images and rendered PDF pages using on-device ML Kit OCR; copy the result or save it as a TXT file.
 
 ### Integrated but needs device validation
 
@@ -310,7 +311,7 @@ Artifacts are temporary CI outputs and expire according to the workflow retentio
 
 - Android scanner behaviour must be validated on physical devices, including scanner launch, cancellation, gallery import, multi-page capture, and saving.
 - PDF processing libraries may behave differently across unusual, encrypted, damaged, or very large PDFs; compatibility needs systematic tests.
-- The current document search and organization experience is an MVP and can be expanded.
+- The current document search and organization experience is an MVP and can be expanded. The Settings storage summary reports indexed document file sizes; it does not measure the full application footprint or temporary cache.
 - OCR text extraction is implemented for images and rendered PDF pages; searchable PDF generation and document-content indexing remain planned. Password protection, digital signing, and AI assistance are not currently shipped.
 - The project does not yet claim production-grade cloud sync, backup, or cross-device account support.
 - A debug APK is for development/testing and is not a substitute for a signed release build.
