@@ -49,11 +49,19 @@ class _ScannerScreenState extends State<ScannerScreen> {
         return;
       }
 
-      final source = File(scannedPdf.uri);
+      final pdfUri = Uri.tryParse(scannedPdf.uri);
+      final source = pdfUri != null && pdfUri.scheme == 'file'
+          ? File.fromUri(pdfUri)
+          : File(scannedPdf.uri);
       if (!await source.exists()) {
-        throw const FileSystemException('The scanner did not return a readable PDF.');
+        throw const FileSystemException(
+          'The scanner finished, but its PDF could not be found in app storage.',
+        );
       }
       final bytes = await source.readAsBytes();
+      if (bytes.isEmpty) {
+        throw const FileSystemException('The scanner returned an empty PDF.');
+      }
       final name = 'Scan_${DateTime.now().millisecondsSinceEpoch}.pdf';
       await _store.saveGeneratedPdf(bytes, name);
 
@@ -64,12 +72,27 @@ class _ScannerScreenState extends State<ScannerScreen> {
       Navigator.of(context).pop();
     } on PlatformException catch (error) {
       if (mounted) {
-        setState(() => _status = error.message ?? 'The scanner could not start. Please try again.');
+        final detail = error.message?.trim();
+        String guidance;
+        if (error.code == 'UNAVAILABLE' || error.code == 'MlKitScannerUnavailable') {
+          guidance = 'Google Play services could not provide the scanner. Update Google Play services and try again.';
+        } else if (error.code == 'CANCELED' || error.code == 'CANCELLED') {
+          guidance = 'Scanning was cancelled.';
+        } else {
+          guidance = detail == null || detail.isEmpty
+              ? 'The scanner could not start. Check that Google Play services is enabled and updated, then try again.'
+              : detail;
+        }
+        setState(() => _status = guidance);
       }
     } catch (error) {
       if (mounted) setState(() => _status = 'Could not save this scan: $error');
     } finally {
-      scanner.close();
+      try {
+        scanner.close();
+      } catch (_) {
+        // Resource cleanup must not hide the original scan result.
+      }
       if (mounted) setState(() => _scanning = false);
     }
   }
