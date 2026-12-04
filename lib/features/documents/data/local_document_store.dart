@@ -14,6 +14,7 @@ class LocalDocument {
     required this.importedAt,
     this.isFavorite = false,
     this.folder = 'Unfiled',
+    this.isTrashed = false,
   });
 
   final String id;
@@ -24,6 +25,7 @@ class LocalDocument {
   final DateTime importedAt;
   final bool isFavorite;
   final String folder;
+  final bool isTrashed;
 
   factory LocalDocument.fromJson(Map<String, dynamic> json) {
     return LocalDocument(
@@ -35,6 +37,7 @@ class LocalDocument {
       importedAt: DateTime.parse(json['importedAt'] as String),
       isFavorite: json['isFavorite'] as bool? ?? false,
       folder: json['folder'] as String? ?? 'Unfiled',
+      isTrashed: json['isTrashed'] as bool? ?? false,
     );
   }
 
@@ -47,6 +50,7 @@ class LocalDocument {
         'importedAt': importedAt.toIso8601String(),
         'isFavorite': isFavorite,
         'folder': folder,
+        'isTrashed': isTrashed,
       };
 }
 
@@ -219,6 +223,7 @@ class LocalDocumentStore {
                 importedAt: item.importedAt,
                 isFavorite: item.isFavorite,
                 folder: item.folder,
+                isTrashed: item.isTrashed,
               )
             : item)
         .toList();
@@ -228,14 +233,69 @@ class LocalDocumentStore {
   }
 
   Future<List<LocalDocument>> deleteDocument(LocalDocument document) async {
+    final documents = await loadDocuments();
+    final updated = documents.map((item) {
+      if (item.id != document.id) return item;
+      return LocalDocument(
+        id: item.id,
+        name: item.name,
+        path: item.path,
+        extension: item.extension,
+        sizeBytes: item.sizeBytes,
+        importedAt: item.importedAt,
+        isFavorite: item.isFavorite,
+        folder: item.folder,
+        isTrashed: true,
+      );
+    }).toList();
+    await _saveIndex(updated);
+    await _recordActivity('Moved to trash', document.name);
+    return updated;
+  }
+
+  Future<List<LocalDocument>> restoreDocument(LocalDocument document) async {
+    final documents = await loadDocuments();
+    final updated = documents.map((item) {
+      if (item.id != document.id) return item;
+      return LocalDocument(
+        id: item.id,
+        name: item.name,
+        path: item.path,
+        extension: item.extension,
+        sizeBytes: item.sizeBytes,
+        importedAt: item.importedAt,
+        isFavorite: item.isFavorite,
+        folder: item.folder,
+        isTrashed: item.isTrashed,
+      );
+    }).toList();
+    await _saveIndex(updated);
+    await _recordActivity('Restored document', document.name);
+    return updated;
+  }
+
+  Future<List<LocalDocument>> permanentlyDeleteDocument(
+    LocalDocument document,
+  ) async {
     final file = File(document.path);
-    if (await file.exists()) {
-      await file.delete();
-    }
+    if (await file.exists()) await file.delete();
     final documents = await loadDocuments();
     final updated = documents.where((item) => item.id != document.id).toList();
     await _saveIndex(updated);
-    await _recordActivity('Deleted document', document.name);
+    await _recordActivity('Permanently deleted', document.name);
+    return updated;
+  }
+
+  Future<List<LocalDocument>> emptyTrash() async {
+    final documents = await loadDocuments();
+    final trashed = documents.where((item) => item.isTrashed).toList();
+    for (final item in trashed) {
+      final file = File(item.path);
+      if (await file.exists()) await file.delete();
+    }
+    final updated = documents.where((item) => !item.isTrashed).toList();
+    await _saveIndex(updated);
+    await _recordActivity('Emptied trash', '${trashed.length} file(s) permanently deleted.');
     return updated;
   }
 
@@ -277,6 +337,7 @@ class LocalDocumentStore {
         importedAt: item.importedAt,
         isFavorite: item.isFavorite,
         folder: normalized,
+        isTrashed: item.isTrashed,
       );
     }).toList();
     await _saveIndex(updated);
