@@ -438,6 +438,60 @@ class _DocumentsScreenState extends State<DocumentsScreen> {
     }
   }
 
+  Future<void> _restoreSelected() async {
+    final selected = _selectedDocuments;
+    try {
+      var documents = _documents;
+      for (final item in selected) {
+        documents = await _store.restoreDocument(item);
+      }
+      if (!mounted) return;
+      setState(() {
+        _documents = documents;
+        _selectedIds.clear();
+      });
+    } catch (error) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text('Could not restore selected files: $error')),
+        );
+      }
+    }
+  }
+
+  Future<void> _permanentlyDeleteSelected() async {
+    final selected = _selectedDocuments;
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        title: const Text('Permanently delete selected files?'),
+        content: Text('Delete ${selected.length} file(s) forever? This cannot be undone.'),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(dialogContext, false), child: const Text('Cancel')),
+          FilledButton(onPressed: () => Navigator.pop(dialogContext, true), child: const Text('Delete permanently')),
+        ],
+      ),
+    );
+    if (confirmed != true) return;
+    try {
+      var documents = _documents;
+      for (final item in selected) {
+        documents = await _store.permanentlyDeleteDocument(item);
+      }
+      if (!mounted) return;
+      setState(() {
+        _documents = documents;
+        _selectedIds.clear();
+      });
+    } catch (error) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text('Could not permanently delete selected files: $error')),
+        );
+      }
+    }
+  }
+
   void _showDetails(LocalDocument document) {
     final size = document.sizeBytes < 1024 * 1024
         ? (document.sizeBytes / 1024).toStringAsFixed(1) + ' KB'
@@ -496,12 +550,19 @@ class _DocumentsScreenState extends State<DocumentsScreen> {
                       if (action == 'favorite') _favoriteSelected();
                       if (action == 'folder') _moveSelected();
                       if (action == 'delete') _deleteSelected();
+                      if (action == 'restore') _restoreSelected();
+                      if (action == 'permanent') _permanentlyDeleteSelected();
                     },
-                    itemBuilder: (context) => const [
-                      PopupMenuItem(value: 'favorite', child: Text('Add to favorites')),
-                      PopupMenuItem(value: 'folder', child: Text('Move to folder')),
-                      PopupMenuItem(value: 'delete', child: Text('Delete selected')),
-                    ],
+                    itemBuilder: (context) => _showTrash
+                        ? const [
+                            PopupMenuItem(value: 'restore', child: Text('Restore selected')),
+                            PopupMenuItem(value: 'permanent', child: Text('Delete permanently')),
+                          ]
+                        : const [
+                            PopupMenuItem(value: 'favorite', child: Text('Add to favorites')),
+                            PopupMenuItem(value: 'folder', child: Text('Move to folder')),
+                            PopupMenuItem(value: 'delete', child: Text('Move to Trash')),
+                          ],
                   ),
                   IconButton(tooltip: 'Clear selection', onPressed: _clearSelection, icon: const Icon(Icons.close_rounded)),
                 ] else ...[
@@ -622,7 +683,7 @@ class _DocumentsScreenState extends State<DocumentsScreen> {
                   ? const Center(child: CircularProgressIndicator())
                   : visibleDocuments.isEmpty
                       ? _EmptyLibrary(
-                          hasDocuments: visibleDocuments.isNotEmpty,
+                          hasDocuments: _showTrash || _documents.isNotEmpty,
                           onImport: _importDocuments,
                         )
                       : ListView.separated(
