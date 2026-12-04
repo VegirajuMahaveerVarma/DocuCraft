@@ -500,6 +500,7 @@ class _ToolsScreenState extends State<ToolsScreen> {
       if (original.isEmpty) throw StateError('The selected image is empty.');
 
       var turns = 0;
+      var straighten = 0.0;
       var gray = false;
       var blackWhite = false;
       var crop = false;
@@ -517,6 +518,7 @@ class _ToolsScreenState extends State<ToolsScreen> {
               preview = _imageEditor.edit(
                 original,
                 quarterTurns: turns,
+                straightenDegrees: straighten,
                 grayscale: gray,
                 blackAndWhite: blackWhite,
                 brightness: brightness,
@@ -587,6 +589,17 @@ class _ToolsScreenState extends State<ToolsScreen> {
                         ],
                       ),
                       const SizedBox(height: 12),
+                      Text('Straighten · ${straighten.toStringAsFixed(1)}°'),
+                      Slider(
+                        value: straighten,
+                        min: -5,
+                        max: 5,
+                        divisions: 20,
+                        onChanged: (value) => setEditorState(() {
+                          straighten = value;
+                          refresh();
+                        }),
+                      ),
                       Text('Brightness · ${brightness.toStringAsFixed(2)}×'),
                       Slider(
                         value: brightness,
@@ -620,6 +633,7 @@ class _ToolsScreenState extends State<ToolsScreen> {
                       TextButton(
                         onPressed: () => setEditorState(() {
                           turns = 0;
+                          straighten = 0;
                           gray = false;
                           blackWhite = false;
                           crop = false;
@@ -653,6 +667,7 @@ class _ToolsScreenState extends State<ToolsScreen> {
       final output = _imageEditor.edit(
         original,
         quarterTurns: turns,
+        straightenDegrees: straighten,
         grayscale: gray,
         blackAndWhite: blackWhite,
         brightness: brightness,
