@@ -31,6 +31,23 @@ void main() {
       expect(source.length, greaterThan(0));
     });
 
+    test('supports fine-angle straightening without mutating the source', () {
+      final result = img.decodeImage(
+        service.edit(source, straightenDegrees: 3),
+      )!;
+
+      expect(result.width, greaterThan(120));
+      expect(result.height, greaterThan(80));
+      expect(source.length, greaterThan(0));
+    });
+
+    test('rejects excessive straighten adjustments', () {
+      expect(
+        () => service.edit(source, straightenDegrees: 20),
+        throwsArgumentError,
+      );
+    });
+
     test('applies grayscale and black-and-white output', () {
       final gray = img.decodeImage(
         service.edit(source, grayscale: true),
