@@ -98,36 +98,61 @@ class LocalDocumentStore {
     );
     if (result.isEmpty) return loadDocuments();
 
-    final directory = await _documentsDirectory();
-    final documents = await loadDocuments();
-    final now = DateTime.now();
-    for (var index = 0; index < result.length; index++) {
-      final file = result[index];
+    // Read and validate the complete selection before writing anything. This
+    // prevents a bad/empty file late in a multi-file selection from leaving
+    // unindexed copies behind.
+    final selected = <({PlatformFile file, List<int> bytes, String safeName, String extension})>[];
+    for (final file in result.files) {
       final bytes = await file.readAsBytes();
       if (bytes.isEmpty) {
         throw FileSystemException('The selected file is empty.', file.name);
       }
       final safeName = file.name.replaceAll(RegExp(r'[^a-zA-Z0-9._-]'), '_');
-      final id = '${now.microsecondsSinceEpoch}_$index';
-      final destination = File('${directory.path}/${id}_$safeName');
-      await destination.writeAsBytes(bytes, flush: true);
       final extension = safeName.contains('.')
           ? safeName.split('.').last.toLowerCase()
           : '';
-      documents.insert(
-        0,
-        LocalDocument(
-          id: id,
-          name: file.name,
-          path: destination.path,
-          extension: extension,
-          sizeBytes: bytes.length,
-          importedAt: now,
-        ),
-      );
+      selected.add((
+        file: file,
+        bytes: bytes,
+        safeName: safeName,
+        extension: extension,
+      ));
     }
-    await _saveIndex(documents);
-    await _recordActivity('Imported files', '${result.length} file(s) added to your library.');
+
+    final directory = await _documentsDirectory();
+    final documents = await loadDocuments();
+    final now = DateTime.now();
+    final createdFiles = <File>[];
+    try {
+      for (var index = 0; index < selected.length; index++) {
+        final item = selected[index];
+        final id = '${now.microsecondsSinceEpoch}_${index}_${DateTime.now().microsecondsSinceEpoch}';
+        final destination = File('${directory.path}/${id}_${item.safeName}');
+        await destination.writeAsBytes(item.bytes, flush: true);
+        createdFiles.add(destination);
+        documents.insert(
+          0,
+          LocalDocument(
+            id: id,
+            name: item.file.name,
+            path: destination.path,
+            extension: item.extension,
+            sizeBytes: item.bytes.length,
+            importedAt: now,
+          ),
+        );
+      }
+      await _saveIndex(documents);
+    } catch (_) {
+      // Roll back files created by this import if a later write or index save
+      // fails. Existing library entries are left untouched.
+      for (final file in createdFiles) {
+        if (await file.exists()) await file.delete();
+      }
+      rethrow;
+    }
+
+    await _recordActivity('Imported files', '${selected.length} file(s) added to your library.');
     return documents;
   }
 
