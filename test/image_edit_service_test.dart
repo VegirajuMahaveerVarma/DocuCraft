@@ -73,6 +73,22 @@ void main() {
       expect(result.height, lessThan(80));
     });
 
+    test('center-crops to a selected aspect ratio', () {
+      final square = img.decodeImage(
+        service.edit(source, cropAspectRatio: 1),
+      )!;
+
+      expect(square.width, 80);
+      expect(square.height, 80);
+    });
+
+    test('rejects invalid crop aspect ratios', () {
+      expect(
+        () => service.edit(source, cropAspectRatio: 0),
+        throwsArgumentError,
+      );
+    });
+
     test('rejects empty input', () {
       expect(() => service.edit(Uint8List(0)), throwsArgumentError);
     });
