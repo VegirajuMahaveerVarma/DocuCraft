@@ -376,7 +376,12 @@ class LocalDocumentStore {
 
   Future<List<String>> loadFolders() async {
     final documents = await loadDocuments();
-    return documents.map((item) => item.folder).toSet().toList()..sort();
+    return documents
+        .where((item) => !item.isTrashed)
+        .map((item) => item.folder)
+        .toSet()
+        .toList()
+      ..sort();
   }
 
 
