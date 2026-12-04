@@ -40,7 +40,11 @@ jobs:
       # Enable the optional ML Kit OCR script models on Android.
       - name: Configure OCR language models
         run: |
-          sed -i '/dependencies {/a\    implementation "com.google.mlkit:text-recognition-chinese:16.0.1"\n    implementation "com.google.mlkit:text-recognition-devanagari:16.0.1"\n    implementation "com.google.mlkit:text-recognition-japanese:16.0.1"\n    implementation "com.google.mlkit:text-recognition-korean:16.0.1"' android/app/build.gradle
+          if [ -f android/app/build.gradle.kts ]; then
+            sed -i '/dependencies {/a\\    implementation("com.google.mlkit:text-recognition-chinese:16.0.1")\\n    implementation("com.google.mlkit:text-recognition-devanagari:16.0.1")\\n    implementation("com.google.mlkit:text-recognition-japanese:16.0.1")\\n    implementation("com.google.mlkit:text-recognition-korean:16.0.1")' android/app/build.gradle.kts
+          else
+            sed -i '/dependencies {/a\\    implementation "com.google.mlkit:text-recognition-chinese:16.0.1"\\n    implementation "com.google.mlkit:text-recognition-devanagari:16.0.1"\\n    implementation "com.google.mlkit:text-recognition-japanese:16.0.1"\\n    implementation "com.google.mlkit:text-recognition-korean:16.0.1"' android/app/build.gradle
+          fi
 
       - name: Install dependencies
         run: flutter pub get
