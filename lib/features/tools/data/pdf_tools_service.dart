@@ -64,6 +64,27 @@ class PdfToolsService {
     );
   }
 
+  Future<Uint8List> addPageNote(
+    Uint8List source, {
+    required int pageNumber,
+    required int pageCount,
+    required String note,
+  }) {
+    if (pageNumber < 1 || pageNumber > pageCount) {
+      throw RangeError.range(pageNumber, 1, pageCount, 'pageNumber');
+    }
+    final trimmedNote = note.trim();
+    if (trimmedNote.isEmpty) {
+      throw ArgumentError('Enter some note text.');
+    }
+    return _rewrite(source, (editor) => editor.addWatermark(
+      trimmedNote,
+      pages: PdfPages.single(pageNumber - 1),
+      style: const PdfWatermarkStyle(fontSize: 12, opacity: 1),
+      position: const PdfWatermarkPosition.corner(PdfCorner.bottomRight),
+    ));
+  }
+
   Future<Uint8List> _rewrite(
     Uint8List source,
     Future<void> Function(PdfEditor editor) edit,
