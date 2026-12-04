@@ -37,6 +37,35 @@ jobs:
         run: |
           sed -i 's/import io.flutter.embedding.android.FlutterActivity/import io.flutter.embedding.android.FlutterFragmentActivity/; s/: FlutterActivity()/: FlutterFragmentActivity()/' android/app/src/main/kotlin/com/docucraft/docucraft/MainActivity.kt
 
+      # Register ML Kit's document UI model with Google Play services.
+      # This lets Play services prepare/download the scanner UI model after install.
+      - name: Configure ML Kit document scanner
+        run: |
+          python3 - <<'PY'
+          from pathlib import Path
+
+          activity = Path("android/app/src/main/kotlin/com/docucraft/docucraft/MainActivity.kt")
+          activity_text = activity.read_text()
+          if "FlutterFragmentActivity" not in activity_text:
+              raise SystemExit("ML Kit scanner host must extend FlutterFragmentActivity")
+
+          manifest = Path("android/app/src/main/AndroidManifest.xml")
+          xml = manifest.read_text()
+          metadata = """
+                  <meta-data
+                      android:name="com.google.android.gms.version"
+                      android:value="@integer/google_play_services_version" />
+                  <meta-data
+                      android:name="com.google.mlkit.vision.DEPENDENCIES"
+                      android:value="document_ui" />
+          """
+          if "com.google.mlkit.vision.DEPENDENCIES" not in xml:
+              if "</application>" not in xml:
+                  raise SystemExit("AndroidManifest.xml has no application element")
+              xml = xml.replace("</application>", metadata + "\n    </application>", 1)
+              manifest.write_text(xml)
+          PY
+
       # Enable the optional ML Kit OCR script models on Android.
       - name: Configure OCR language models
         run: |
