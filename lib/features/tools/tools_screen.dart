@@ -411,7 +411,7 @@ class _ToolsScreenState extends State<ToolsScreen> {
               ]),
               const SizedBox(height: 22),
               const _ToolSection(title: 'Read & secure', tools: [
-                _ToolData('Extract text (OCR)', Icons.text_snippet_outlined, 'Recognize text in documents'),
+                _ToolData('Extract text (OCR)', Icons.text_snippet_outlined, 'Recognize text in images and PDF pages', _extractText),
                 _ToolData('Protect PDF', Icons.lock_outline_rounded, 'Add a password to a PDF'),
                 _ToolData('Sign PDF', Icons.draw_outlined, 'Add a signature to a document'),
               ]),
