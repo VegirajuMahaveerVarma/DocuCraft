@@ -21,6 +21,7 @@ dependencies:
   google_mlkit_text_recognition: ^1.0.3
   pdf_document: ^16.3.0
   pdf_manipulator: ^6.0.3
+  image: ^4.13.1
 
 dev_dependencies:
   flutter_test:
