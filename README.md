@@ -89,6 +89,7 @@ Status labels are deliberate: **Implemented** means the feature exists in the cu
 - Mark documents as favorites and organize them into folders.
 - View PDFs inside the app.
 - Create PDFs from selected images.
+- Edit image copies on-device: rotate, center-crop, grayscale, black-and-white threshold, brightness/contrast adjustment, and resize; export as PNG while preserving the original.
 - Merge PDF files.
 - Split PDFs using page ranges.
 - Optimize PDFs using the current PDF processing library.
@@ -107,7 +108,7 @@ Status labels are deliberate: **Implemented** means the feature exists in the cu
 
 - OCR and searchable PDF generation.
 - Password protection and PDF signing.
-- More complete image editing and page enhancement controls.
+- Interactive freeform crop selection, straighten/perspective correction, undo/redo, and page enhancement controls.
 - Batch document actions and richer search.
 - Dedicated ID, receipt, book, business-card, and QR workflows.
 - AI-powered document questions, summaries, translation, and extraction.
@@ -129,7 +130,8 @@ Do not treat planned items as available functionality.
 | Android scanner | Google ML Kit Document Scanner plugin | Native document capture workflow |
 | PDF creation | `pdf` package | Generate PDFs from images and content |
 | PDF viewing | `pdfx` | Render and display PDF documents |
-| PDF operations | `pdf_document`, `pdf_manipulator` | Merge, split, optimize, rotate, reorder, watermark, and render |\n| OCR | `google_mlkit_text_recognition` | On-device text recognition for images and rendered PDF pages |
+| PDF operations | `pdf_document`, `pdf_manipulator` | Merge, split, optimize, rotate, reorder, watermark, and render |
+| Image processing | `image` | Decode, rotate, crop, adjust, resize, and encode images on-device |\n| OCR | `google_mlkit_text_recognition` | On-device text recognition for images and rendered PDF pages |
 | File selection | `file_picker` | Import documents and images |
 | File paths / storage | `path_provider` and Dart file APIs | App-managed local file storage |
 | Sharing | `share_plus` | Share generated and imported files |
