@@ -7,7 +7,7 @@ Set<int> parsePageRemovalExpression(String expression, int pageCount) {
   final removed = <int>{};
   for (final token in expression.split(',')) {
     final part = token.trim();
-    final match = RegExp(r'^(\\d+)(?:\\s*-\\s*(\\d+))?$').firstMatch(part);
+    final match = RegExp(r'^(\d+)(?:\s*-\s*(\d+))?$').firstMatch(part);
     if (match == null) throw FormatException('Invalid page range: $part');
     final first = int.parse(match.group(1)!);
     final last = int.parse(match.group(2) ?? match.group(1)!);
