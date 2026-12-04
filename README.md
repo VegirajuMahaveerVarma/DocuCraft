@@ -95,7 +95,7 @@ Status labels are deliberate: **Implemented** means the feature exists in the cu
 - Rotate PDF pages and reorder pages.
 - Add text watermarks and page numbers.
 - Export PDF pages as PNG images.
-- Keep a local activity history for supported document actions.
+- Keep a local activity history for supported document actions.\n- Extract text from images and rendered PDF pages using on-device ML Kit OCR; copy the result or save it as a TXT file.
 
 ### Integrated but needs device validation
 
@@ -129,7 +129,7 @@ Do not treat planned items as available functionality.
 | Android scanner | Google ML Kit Document Scanner plugin | Native document capture workflow |
 | PDF creation | `pdf` package | Generate PDFs from images and content |
 | PDF viewing | `pdfx` | Render and display PDF documents |
-| PDF operations | `pdf_document`, `pdf_manipulator` | Merge, split, optimize, rotate, reorder, watermark, and render |
+| PDF operations | `pdf_document`, `pdf_manipulator` | Merge, split, optimize, rotate, reorder, watermark, and render |\n| OCR | `google_mlkit_text_recognition` | On-device text recognition for images and rendered PDF pages |
 | File selection | `file_picker` | Import documents and images |
 | File paths / storage | `path_provider` and Dart file APIs | App-managed local file storage |
 | Sharing | `share_plus` | Share generated and imported files |
@@ -309,7 +309,7 @@ Artifacts are temporary CI outputs and expire according to the workflow retentio
 - Android scanner behaviour must be validated on physical devices, including scanner launch, cancellation, gallery import, multi-page capture, and saving.
 - PDF processing libraries may behave differently across unusual, encrypted, damaged, or very large PDFs; compatibility needs systematic tests.
 - The current document search and organization experience is an MVP and can be expanded.
-- OCR, password protection, digital signing, and AI assistance are not currently shipped.
+- OCR text extraction is implemented for images and rendered PDF pages; searchable PDF generation and document-content indexing remain planned. Password protection, digital signing, and AI assistance are not currently shipped.
 - The project does not yet claim production-grade cloud sync, backup, or cross-device account support.
 - A debug APK is for development/testing and is not a substitute for a signed release build.
 
