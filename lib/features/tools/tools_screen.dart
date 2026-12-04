@@ -8,6 +8,7 @@ import 'package:pdf/pdf.dart' as pdfgen;
 import 'package:pdf/widgets.dart' as pw;
 import 'package:pdf_document/pdf_document.dart' as documentPdf;
 import 'package:image/image.dart' as img;
+import 'package:google_mlkit_text_recognition/google_mlkit_text_recognition.dart';
 
 import '../../app/theme/app_colors.dart';
 import '../documents/data/local_document_store.dart';
