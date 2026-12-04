@@ -8,6 +8,7 @@ class ImageEditService {
   Uint8List edit(
     Uint8List source, {
     int quarterTurns = 0,
+    double straightenDegrees = 0,
     bool grayscale = false,
     bool blackAndWhite = false,
     double brightness = 1,
@@ -30,6 +31,12 @@ class ImageEditService {
     final turns = quarterTurns % 4;
     if (turns != 0) {
       result = img.copyRotate(result, angle: turns * 90);
+    }
+    if (straightenDegrees.abs() > 0.01) {
+      if (straightenDegrees.abs() > 15) {
+        throw ArgumentError('Straighten adjustment must be between -15° and 15°.');
+      }
+      result = img.copyRotate(result, angle: straightenDegrees);
     }
     if (cropCenter) {
       final width = (result.width * 0.9).round().clamp(1, result.width);
