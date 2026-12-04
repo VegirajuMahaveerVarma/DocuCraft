@@ -85,7 +85,7 @@ Status labels are deliberate: **Implemented** means the feature exists in the cu
 
 - Flutter Material 3 app with Home, Documents, Tools, Activity, and Settings destinations.
 - Import files into app-managed local document storage.
-- Browse documents, search by filename, filter by file type, sort, rename, share, delete, and view file details.
+- Browse documents, search by filename, filter by file type, sort, rename, share, move deleted files to a recoverable Trash, restore them, permanently delete individual files, or empty Trash.
 - Mark documents as favorites and organize them into folders.
 - View PDFs inside the app.
 - Create PDFs from selected images.
@@ -311,7 +311,7 @@ Artifacts are temporary CI outputs and expire according to the workflow retentio
 
 - Android scanner behaviour must be validated on physical devices, including scanner launch, cancellation, gallery import, multi-page capture, and saving.
 - PDF processing libraries may behave differently across unusual, encrypted, damaged, or very large PDFs; compatibility needs systematic tests.
-- The current document search and organization experience is an MVP and can be expanded. The Settings storage summary reports indexed document file sizes; it does not measure the full application footprint or temporary cache.
+- The current document search and organization experience is an MVP and can be expanded. Trash recovery is local metadata-based; permanent deletion removes the stored copy from DocuCraft. The Settings storage summary reports indexed document file sizes; it does not measure the full application footprint or temporary cache.
 - OCR text extraction is implemented for images and rendered PDF pages; searchable PDF generation and document-content indexing remain planned. Password protection, digital signing, and AI assistance are not currently shipped.
 - The project does not yet claim production-grade cloud sync, backup, or cross-device account support.
 - A debug APK is for development/testing and is not a substitute for a signed release build.
