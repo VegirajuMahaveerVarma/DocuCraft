@@ -94,7 +94,7 @@ Status labels are deliberate: **Implemented** means the feature exists in the cu
 - Split PDFs using page ranges.
 - Optimize PDFs using the current PDF processing library.
 - Rotate PDF pages and reorder pages.
-- Add text watermarks, page numbers, and single-page text notes (stamped at the bottom-right).
+- Add text watermarks, page numbers, and single-page text notes with selectable corner placement.
 - Export PDF pages as PNG images.
 - Keep a local activity history for supported document actions.
 - View document-library storage usage, including total file count, estimated file size, and PDF/image/other file breakdown.
@@ -221,6 +221,21 @@ The plan is milestone-based. Work should move forward when the current milestone
 2. Validate PDF and searchable-PDF output with representative real files, including malformed and large documents.
 3. Expand automated storage, OCR, and PDF regression tests.
 4. Add searchable content indexing to the document library.
+
+### Next development session — pending checklist
+
+The following work is intentionally left open for the next development session. These are follow-up tasks, not completed features.
+
+- [ ] **CI/build:** Check the latest GitHub Actions runs after the recent PDF page-range parser and page-note placement changes. Fix any formatting, analyzer, test, or Android build failures; confirm the APK artifact is uploaded.
+- [ ] **Scanner launch:** Investigate the reported issue where tapping **Start Scanning** does not open the scanner. Review the ML Kit scanner integration, Android host activity/manifest configuration, Play services requirements, and error handling. Then verify on a supported physical Android device; a green CI build alone is not sufficient.
+- [ ] **PDF annotations:** Continue beyond corner-positioned page notes. Review annotation options and implement useful controls such as font size, opacity, and page selection/ranges where supported by the PDF library. Keep the original PDF unchanged.
+- [ ] **PDF regression coverage:** Exercise page deletion, split, merge, rotate, reorder, watermark, page numbering, notes, and export with multi-page, mixed-size, large, malformed, and encrypted PDFs. Document unsupported cases clearly.
+- [ ] **Image/page editing:** Continue interactive crop selection, perspective correction, undo/redo, and scan enhancement controls. Verify previews match saved output.
+- [ ] **OCR/searchable PDFs:** Test OCR against real scans and multiple scripts. Improve error handling and document the current Latin-only searchable text layer limitation.
+- [ ] **Library search:** Plan and implement document-content indexing/search after checking storage, indexing consistency, restart recovery, and performance.
+- [ ] **Release readiness:** Once the above is stable, run the full regression suite and verify a fresh Android APK before asking for user-side testing.
+
+**Last development checkpoint:** PDF page-note placement was extended to support all four corners, and the page-range parser regular expression was corrected. The latest CI run must still be checked before treating those changes as verified.
 
 ## Quality and engineering principles
 
