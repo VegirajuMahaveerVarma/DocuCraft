@@ -1,3 +1,5 @@
+import 'dart:typed_data';
+
 import 'package:flutter_test/flutter_test.dart';
 import 'package:image/image.dart' as img;
 
@@ -6,7 +8,7 @@ import 'package:docucraft/features/tools/data/image_edit_service.dart';
 void main() {
   group('ImageEditService', () {
     late ImageEditService service;
-    late List<int> source;
+    late Uint8List source;
 
     setUp(() {
       service = ImageEditService();
@@ -17,7 +19,7 @@ void main() {
           ..g = 100
           ..b = 40;
       }
-      source = img.encodePng(image);
+      source = Uint8List.fromList(img.encodePng(image));
     });
 
     test('rotates an image without changing its source bytes', () {
@@ -55,7 +57,7 @@ void main() {
     });
 
     test('rejects empty input', () {
-      expect(() => service.edit([]), throwsArgumentError);
+      expect(() => service.edit(Uint8List(0)), throwsArgumentError);
     });
   });
 }
