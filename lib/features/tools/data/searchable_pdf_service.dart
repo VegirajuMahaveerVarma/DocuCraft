@@ -31,16 +31,16 @@ class SearchablePdfService {
         }
         overlays.add(
           pw.Positioned(
-            left: rect.left.clamp(0, pageWidth),
-            top: rect.top.clamp(0, pageHeight),
-            width: rect.width.clamp(1, pageWidth),
-            height: rect.height.clamp(1, pageHeight),
+            left: rect.left.clamp(0, pageWidth).toDouble(),
+            top: rect.top.clamp(0, pageHeight).toDouble(),
+            width: rect.width.clamp(1, pageWidth).toDouble(),
+            height: rect.height.clamp(1, pageHeight).toDouble(),
             child: pw.Opacity(
               opacity: 0.01,
               child: pw.Text(
                 block.text,
                 style: pw.TextStyle(
-                  fontSize: (rect.height * 0.72).clamp(4, 72),
+                  fontSize: (rect.height * 0.72).clamp(4, 72).toDouble(),
                   color: PdfColor(1, 1, 1, 0.01),
                 ),
               ),
