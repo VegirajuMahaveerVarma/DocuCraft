@@ -36,7 +36,7 @@ class _ScannerScreenState extends State<ScannerScreen> {
       options: DocumentScannerOptions(
         documentFormats: const {DocumentFormat.pdf},
         mode: ScannerMode.full,
-        pageLimit: 0,
+        pageLimit: 50,
         isGalleryImport: true,
       ),
     );
