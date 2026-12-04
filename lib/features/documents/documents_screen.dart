@@ -577,6 +577,7 @@ class _DocumentsScreenState extends State<DocumentsScreen> {
                     onPressed: () => setState(() {
                       _showTrash = !_showTrash;
                       _selectedIds.clear();
+                      _searchController.clear();
                     }),
                     icon: Icon(_showTrash ? Icons.folder_outlined : Icons.delete_outline_rounded),
                   ),
