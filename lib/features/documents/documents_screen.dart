@@ -23,6 +23,7 @@ class _DocumentsScreenState extends State<DocumentsScreen> {
   String _sort = 'Newest';
   bool _loading = true;
   bool _importing = false;
+  bool _showTrash = false;
   final Set<String> _selectedIds = <String>{};
   String? _error;
 
@@ -127,11 +128,11 @@ class _DocumentsScreenState extends State<DocumentsScreen> {
     final confirmed = await showDialog<bool>(
       context: context,
       builder: (dialogContext) => AlertDialog(
-        title: const Text('Delete document?'),
-        content: const Text('This removes the copied file from DocuCraft storage.'),
+        title: const Text('Move to trash?'),
+        content: const Text('You can restore this file from Trash later. It will not be permanently deleted yet.'),
         actions: [
           TextButton(onPressed: () => Navigator.pop(dialogContext, false), child: const Text('Cancel')),
-          FilledButton(onPressed: () => Navigator.pop(dialogContext, true), child: const Text('Delete')),
+          FilledButton(onPressed: () => Navigator.pop(dialogContext, true), child: const Text('Move to trash')),
         ],
       ),
     );
@@ -211,6 +212,7 @@ class _DocumentsScreenState extends State<DocumentsScreen> {
     return _documents.where((document) {
       final searchableText = '${document.name} ${document.extension} ${document.folder}'.toLowerCase();
       final matchesQuery = query.isEmpty || searchableText.contains(query);
+      if (document.isTrashed != _showTrash) return false;
       final matchesFilter = switch (_filter) {
         'PDFs' => document.extension == 'pdf',
         'Images' => ['jpg', 'jpeg', 'png', 'webp'].contains(document.extension),
@@ -218,7 +220,7 @@ class _DocumentsScreenState extends State<DocumentsScreen> {
         _ => true,
       };
       final matchesFolder = _folder == 'All folders' || document.folder == _folder;
-      return matchesQuery && matchesFilter && matchesFolder;
+      return matchesQuery && (_showTrash || (matchesFilter && matchesFolder));
     }).toList()
       ..sort((a, b) {
         if (_sort == 'Name') {
@@ -329,10 +331,10 @@ class _DocumentsScreenState extends State<DocumentsScreen> {
       context: context,
       builder: (dialogContext) => AlertDialog(
         title: const Text('Delete selected files?'),
-        content: Text('This permanently removes ${selected.length} copied file(s) from DocuCraft storage.'),
+        content: Text('Move ${selected.length} selected file(s) to Trash? You can restore them later.'),
         actions: [
           TextButton(onPressed: () => Navigator.pop(dialogContext, false), child: const Text('Cancel')),
-          FilledButton(onPressed: () => Navigator.pop(dialogContext, true), child: const Text('Delete')),
+          FilledButton(onPressed: () => Navigator.pop(dialogContext, true), child: const Text('Move to trash')),
         ],
       ),
     );
@@ -351,6 +353,86 @@ class _DocumentsScreenState extends State<DocumentsScreen> {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(content: Text('Could not delete selected files: $error')),
+        );
+      }
+    }
+  }
+
+  Future<void> _restoreDocument(LocalDocument document) async {
+    try {
+      final docs = await _store.restoreDocument(document);
+      if (!mounted) return;
+      setState(() => _documents = docs);
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('${document.name} restored.')),
+      );
+    } catch (error) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text('Could not restore file: $error')),
+        );
+      }
+    }
+  }
+
+  Future<void> _permanentlyDeleteDocument(LocalDocument document) async {
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        title: const Text('Permanently delete?'),
+        content: Text('${document.name} will be removed from DocuCraft storage and cannot be restored.'),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(dialogContext, false), child: const Text('Cancel')),
+          FilledButton(
+            onPressed: () => Navigator.pop(dialogContext, true),
+            child: const Text('Delete permanently'),
+          ),
+        ],
+      ),
+    );
+    if (confirmed != true) return;
+    try {
+      final docs = await _store.permanentlyDeleteDocument(document);
+      if (!mounted) return;
+      setState(() => _documents = docs);
+    } catch (error) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text('Could not permanently delete file: $error')),
+        );
+      }
+    }
+  }
+
+  Future<void> _emptyTrash() async {
+    final count = _documents.where((item) => item.isTrashed).length;
+    if (count == 0) return;
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        title: const Text('Empty Trash?'),
+        content: Text('Permanently delete all $count file(s) in Trash? This cannot be undone.'),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(dialogContext, false), child: const Text('Cancel')),
+          FilledButton(
+            onPressed: () => Navigator.pop(dialogContext, true),
+            child: const Text('Empty Trash'),
+          ),
+        ],
+      ),
+    );
+    if (confirmed != true) return;
+    try {
+      final docs = await _store.emptyTrash();
+      if (!mounted) return;
+      setState(() {
+        _documents = docs;
+        _selectedIds.clear();
+      });
+    } catch (error) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text('Could not empty Trash: $error')),
         );
       }
     }
@@ -398,7 +480,7 @@ class _DocumentsScreenState extends State<DocumentsScreen> {
               children: [
                 Expanded(
                   child: Text(
-                    _selectedIds.isEmpty ? 'Documents' : '${_selectedIds.length} selected',
+                    _selectedIds.isEmpty ? (_showTrash ? 'Trash' : 'Documents') : '${_selectedIds.length} selected',
                     style: Theme.of(context).textTheme.headlineMedium?.copyWith(
                           fontWeight: FontWeight.w800,
                           letterSpacing: -0.8,
@@ -422,23 +504,40 @@ class _DocumentsScreenState extends State<DocumentsScreen> {
                     ],
                   ),
                   IconButton(tooltip: 'Clear selection', onPressed: _clearSelection, icon: const Icon(Icons.close_rounded)),
-                ] else
-                  IconButton.filledTonal(
+                ] else ...[
+                  if (_showTrash && _documents.any((item) => item.isTrashed))
+                    IconButton(
+                      tooltip: 'Empty Trash',
+                      onPressed: _emptyTrash,
+                      icon: const Icon(Icons.delete_sweep_outlined),
+                    ),
+                  IconButton(
+                    tooltip: _showTrash ? 'Back to Documents' : 'Open Trash',
+                    onPressed: () => setState(() {
+                      _showTrash = !_showTrash;
+                      _selectedIds.clear();
+                    }),
+                    icon: Icon(_showTrash ? Icons.folder_outlined : Icons.delete_outline_rounded),
+                  ),
+                  if (!_showTrash)
+                    IconButton.filledTonal(
                     tooltip: 'Import files',
                     onPressed: _importing ? null : _importDocuments,
                     icon: _importing
                         ? const SizedBox(width: 20, height: 20, child: CircularProgressIndicator(strokeWidth: 2))
                         : const Icon(Icons.add_rounded),
                   ),
+                ],
               ],
             ),
             const SizedBox(height: 6),
             Text(
-              'Your files, organized your way.',
+              _showTrash ? 'Deleted files stay here until you restore or permanently delete them.' : 'Your files, organized your way.',
               style: Theme.of(context).textTheme.bodyLarge?.copyWith(
                     color: AppColors.mutedInk,
                   ),
             ),
+            if (!_showTrash) ...[
             const SizedBox(height: 22),
             TextField(
               controller: _searchController,
@@ -512,6 +611,7 @@ class _DocumentsScreenState extends State<DocumentsScreen> {
                 ),
               ),
             ),
+            ],
             if (_error != null) ...[
               const SizedBox(height: 14),
               Text(_error!, style: TextStyle(color: Theme.of(context).colorScheme.error)),
@@ -522,7 +622,7 @@ class _DocumentsScreenState extends State<DocumentsScreen> {
                   ? const Center(child: CircularProgressIndicator())
                   : visibleDocuments.isEmpty
                       ? _EmptyLibrary(
-                          hasDocuments: _documents.isNotEmpty,
+                          hasDocuments: visibleDocuments.isNotEmpty,
                           onImport: _importDocuments,
                         )
                       : ListView.separated(
@@ -542,6 +642,9 @@ class _DocumentsScreenState extends State<DocumentsScreen> {
                               onDetails: () => _showDetails(document),
                               onFavorite: () => _toggleFavorite(document),
                               onMoveToFolder: () => _moveToFolder(document),
+                              inTrash: _showTrash,
+                              onRestore: () => _restoreDocument(document),
+                              onPermanentDelete: () => _permanentlyDeleteDocument(document),
                             );
                           },
                         ),
@@ -641,7 +744,7 @@ class _EmptyLibrary extends StatelessWidget {
 }
 
 class _DocumentTile extends StatelessWidget {
-  const _DocumentTile({required this.document, required this.selected, required this.onTap, required this.onLongPress, required this.onSelect, required this.onRename, required this.onDelete, required this.onShare, required this.onDetails, required this.onFavorite, required this.onMoveToFolder});
+  const _DocumentTile({required this.document, required this.selected, required this.onTap, required this.onLongPress, required this.onSelect, required this.onRename, required this.onDelete, required this.onShare, required this.onDetails, required this.onFavorite, required this.onMoveToFolder, required this.inTrash, required this.onRestore, required this.onPermanentDelete});
 
   final LocalDocument document;
   final bool selected;
@@ -654,6 +757,9 @@ class _DocumentTile extends StatelessWidget {
   final VoidCallback onDetails;
   final VoidCallback onFavorite;
   final VoidCallback onMoveToFolder;
+  final bool inTrash;
+  final VoidCallback onRestore;
+  final VoidCallback onPermanentDelete;
 
   @override
   Widget build(BuildContext context) {
@@ -738,8 +844,13 @@ class _DocumentTile extends StatelessWidget {
                   if (action == 'details') onDetails();
                   if (action == 'favorite') onFavorite();
                   if (action == 'folder') onMoveToFolder();
+                  if (action == 'restore') onRestore();
+                  if (action == 'permanent') onPermanentDelete();
                 },
-                itemBuilder: (context) => [
+                itemBuilder: (context) => inTrash ? [
+                  const PopupMenuItem(value: 'restore', child: Text('Restore')),
+                  const PopupMenuItem(value: 'permanent', child: Text('Delete permanently')),
+                ] : [
                   PopupMenuItem(value: 'favorite', child: Text(document.isFavorite ? 'Remove favorite' : 'Add to favorites')),
                   const PopupMenuItem(value: 'folder', child: Text('Move to folder')),
                   const PopupMenuItem(value: 'rename', child: Text('Rename')),
