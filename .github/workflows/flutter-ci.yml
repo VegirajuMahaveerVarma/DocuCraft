@@ -40,12 +40,29 @@ jobs:
       # Enable the optional ML Kit OCR script models on Android.
       - name: Configure OCR language models
         run: |
-          if [ -f android/app/build.gradle.kts ]; then
-            sed -i '/dependencies {/a\\    implementation("com.google.mlkit:text-recognition-chinese:16.0.1")\\n    implementation("com.google.mlkit:text-recognition-devanagari:16.0.1")\\n    implementation("com.google.mlkit:text-recognition-japanese:16.0.1")\\n    implementation("com.google.mlkit:text-recognition-korean:16.0.1")' android/app/build.gradle.kts
-          else
-            sed -i '/dependencies {/a\\    implementation "com.google.mlkit:text-recognition-chinese:16.0.1"\\n    implementation "com.google.mlkit:text-recognition-devanagari:16.0.1"\\n    implementation "com.google.mlkit:text-recognition-japanese:16.0.1"\\n    implementation "com.google.mlkit:text-recognition-korean:16.0.1"' android/app/build.gradle
-          fi
+          python3 - <<'PY'
+          from pathlib import Path
 
+          gradle = Path("android/app/build.gradle.kts")
+          kotlin_dsl = gradle.exists()
+          if not kotlin_dsl:
+              gradle = Path("android/app/build.gradle")
+          content = gradle.read_text()
+          dependencies = [
+              "com.google.mlkit:text-recognition-chinese:16.0.1",
+              "com.google.mlkit:text-recognition-devanagari:16.0.1",
+              "com.google.mlkit:text-recognition-japanese:16.0.1",
+              "com.google.mlkit:text-recognition-korean:16.0.1",
+          ]
+          lines = []
+          for dependency in dependencies:
+              if dependency not in content:
+                  notation = f'implementation("{dependency}")' if kotlin_dsl else f'implementation "{dependency}"'
+                  lines.append(f"    {notation}")
+          if lines:
+              content = content.replace("dependencies {", "dependencies {\n" + "\n".join(lines), 1)
+              gradle.write_text(content)
+          PY
       - name: Install dependencies
         run: flutter pub get
 
