@@ -683,16 +683,15 @@ class _DocumentTile extends StatelessWidget {
           ),
           child: Row(
             children: [
-              if (selected)
-                Padding(
-                  padding: const EdgeInsets.only(right: 8),
-                  child: Icon(Icons.check_circle_rounded, color: AppColors.primary),
-                )
-              else
-                Padding(
-                  padding: const EdgeInsets.only(right: 8),
-                  child: Icon(Icons.circle_outlined, color: AppColors.border, size: 20),
+              IconButton(
+                tooltip: selected ? 'Deselect file' : 'Select file',
+                visualDensity: VisualDensity.compact,
+                onPressed: onSelect,
+                icon: Icon(
+                  selected ? Icons.check_circle_rounded : Icons.circle_outlined,
+                  color: selected ? AppColors.primary : AppColors.border,
                 ),
+              ),
               Container(
                 width: 46,
                 height: 46,
