@@ -258,7 +258,7 @@ class _ToolsScreenState extends State<ToolsScreen> {
             mainAxisSize: MainAxisSize.min,
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Text('This PDF has \$pageCount pages. Enter the page numbers to remove.'),
+              Text('This PDF has $pageCount pages. Enter the page numbers to remove.'),
               const SizedBox(height: 12),
               TextField(
                 controller: controller,
@@ -296,11 +296,11 @@ class _ToolsScreenState extends State<ToolsScreen> {
       for (final token in expression.split(',')) {
         final part = token.trim();
         final match = RegExp(r'^(\d+)(?:\s*-\s*(\d+))?$').firstMatch(part);
-        if (match == null) throw FormatException('Invalid page range: \$part');
+        if (match == null) throw FormatException('Invalid page range: $part');
         final first = int.parse(match.group(1)!);
         final last = int.parse(match.group(2) ?? match.group(1)!);
         if (first < 1 || last > pageCount || first > last) {
-          throw FormatException('Page range \$part must be between 1 and \$pageCount.');
+          throw FormatException('Page range $part must be between 1 and $pageCount.');
         }
         for (var page = first; page <= last; page++) {
           removed.add(page - 1);
@@ -316,7 +316,7 @@ class _ToolsScreenState extends State<ToolsScreen> {
       final output = await _pdfTools.reorder(source, order);
       final name = 'Pages_Removed_' + DateTime.now().millisecondsSinceEpoch.toString() + '.pdf';
       await _store.saveGeneratedPdf(output, name);
-      _success('Removed \${removed.length} page(s). Saved \$name; original kept unchanged.');
+      _success('Removed ${removed.length} page(s). Saved $name; original kept unchanged.');
     });
   }
 
