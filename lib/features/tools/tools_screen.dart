@@ -810,6 +810,7 @@ class _ToolsScreenState extends State<ToolsScreen> {
                 _ToolData('Split PDF', Icons.call_split_rounded, 'Extract page ranges into separate PDFs', _splitPdf),
                 _ToolData('Rotate pages', Icons.rotate_right_rounded, 'Rotate every page clockwise or counter-clockwise', _rotatePdf),
                 _ToolData('Reorder pages', Icons.reorder_rounded, 'Set a custom page sequence', _reorderPdf),
+                _ToolData('Delete pages', Icons.delete_sweep_outlined, 'Remove selected pages and keep the rest', _deletePdfPages),
               ]),
               const SizedBox(height: 22),
               _ToolSection(title: 'Optimize', tools: [
