@@ -102,7 +102,7 @@ class LocalDocumentStore {
     // prevents a bad/empty file late in a multi-file selection from leaving
     // unindexed copies behind.
     final selected = <({PlatformFile file, List<int> bytes, String safeName, String extension})>[];
-    for (final file in result.files) {
+    for (final file in result) {
       final bytes = await file.readAsBytes();
       if (bytes.isEmpty) {
         throw FileSystemException('The selected file is empty.', file.name);
