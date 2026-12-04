@@ -20,6 +20,9 @@ class SearchablePdfService {
       if (decoded == null) {
         throw FormatException('Could not decode rendered page ${index + 1}.');
       }
+      if (decoded.width * decoded.height > 40000000) {
+        throw FormatException('Page ${index + 1} is too large to process safely.');
+      }
       final pageWidth = decoded.width.toDouble();
       final pageHeight = decoded.height.toDouble();
       final pageImage = pw.MemoryImage(bytes);
