@@ -266,7 +266,7 @@ class LocalDocumentStore {
         importedAt: item.importedAt,
         isFavorite: item.isFavorite,
         folder: item.folder,
-        isTrashed: item.isTrashed,
+        isTrashed: false,
       );
     }).toList();
     await _saveIndex(updated);
@@ -313,6 +313,7 @@ class LocalDocumentStore {
         importedAt: item.importedAt,
         isFavorite: !item.isFavorite,
         folder: item.folder,
+        isTrashed: item.isTrashed,
       );
     }).toList();
     await _saveIndex(updated);
