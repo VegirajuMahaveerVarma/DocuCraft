@@ -16,6 +16,7 @@ import 'data/pdf_tools_service.dart';
 import 'data/ocr_service.dart';
 import 'data/image_edit_service.dart';
 import 'data/searchable_pdf_service.dart';
+import 'data/pdf_page_selection.dart';
 
 class ToolsScreen extends StatefulWidget {
   const ToolsScreen({super.key});
@@ -292,20 +293,7 @@ class _ToolsScreenState extends State<ToolsScreen> {
       controller.dispose();
       if (expression == null || expression.isEmpty) return;
 
-      final removed = <int>{};
-      for (final token in expression.split(',')) {
-        final part = token.trim();
-        final match = RegExp(r'^(\d+)(?:\s*-\s*(\d+))?$').firstMatch(part);
-        if (match == null) throw FormatException('Invalid page range: $part');
-        final first = int.parse(match.group(1)!);
-        final last = int.parse(match.group(2) ?? match.group(1)!);
-        if (first < 1 || last > pageCount || first > last) {
-          throw FormatException('Page range $part must be between 1 and $pageCount.');
-        }
-        for (var page = first; page <= last; page++) {
-          removed.add(page - 1);
-        }
-      }
+      final removed = parsePageRemovalExpression(expression, pageCount);
       if (removed.isEmpty) return;
       if (removed.length >= pageCount) {
         throw StateError('You cannot delete every page. At least one page must remain.');
