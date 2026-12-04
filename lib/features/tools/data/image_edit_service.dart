@@ -47,14 +47,6 @@ class ImageEditService {
     }
     if (brightness != 1 || contrast != 1) {
       for (final pixel in result) {
-        for (final channel in [pixel.r, pixel.g, pixel.b]) {
-          final adjusted = ((channel.toDouble() - 127.5) * contrast) +
-              127.5 * brightness;
-          final value = adjusted.round().clamp(0, 255);
-          if (channel == pixel.r) {
-            pixel.r = value;
-          }
-        }
         final red = ((pixel.r.toDouble() - 127.5) * contrast +
                 127.5 * brightness)
             .round()
