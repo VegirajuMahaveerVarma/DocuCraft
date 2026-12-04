@@ -351,7 +351,8 @@ class _ToolsScreenState extends State<ToolsScreen> {
       final pageCount = info.pageCount;
       final pageController = TextEditingController(text: '1');
       final noteController = TextEditingController();
-      final input = await showDialog<({int page, String note})>(
+      var selectedCorner = 'bottomRight';
+      final input = await showDialog<({int page, String note, String corner})>(
         context: context,
         builder: (dialogContext) => AlertDialog(
           title: const Text('Add page note'),
@@ -380,6 +381,21 @@ class _ToolsScreenState extends State<ToolsScreen> {
                   border: OutlineInputBorder(),
                 ),
               ),
+              const SizedBox(height: 12),
+              DropdownButtonFormField<String>(
+                value: 'bottomRight',
+                decoration: const InputDecoration(
+                  labelText: 'Note position',
+                  border: OutlineInputBorder(),
+                ),
+                items: const [
+                  DropdownMenuItem(value: 'topLeft', child: Text('Top left')),
+                  DropdownMenuItem(value: 'topRight', child: Text('Top right')),
+                  DropdownMenuItem(value: 'bottomLeft', child: Text('Bottom left')),
+                  DropdownMenuItem(value: 'bottomRight', child: Text('Bottom right')),
+                ],
+                onChanged: (value) => selectedCorner = value ?? 'bottomRight',
+              ),
             ],
           ),
           actions: [
@@ -392,7 +408,7 @@ class _ToolsScreenState extends State<ToolsScreen> {
                 final page = int.tryParse(pageController.text.trim());
                 final note = noteController.text.trim();
                 if (page == null || page < 1 || page > pageCount || note.isEmpty) return;
-                Navigator.pop(dialogContext, (page: page, note: note));
+                Navigator.pop(dialogContext, (page: page, note: note, corner: selectedCorner));
               },
               child: const Text('Add note'),
             ),
@@ -407,6 +423,7 @@ class _ToolsScreenState extends State<ToolsScreen> {
         pageNumber: input.page,
         pageCount: pageCount,
         note: input.note,
+        corner: input.corner,
       );
       final name = 'Annotated_${DateTime.now().millisecondsSinceEpoch}.pdf';
       await _store.saveGeneratedPdf(annotated, name);
