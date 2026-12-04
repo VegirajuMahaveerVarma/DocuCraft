@@ -7,11 +7,13 @@ import 'package:flutter/services.dart';
 import 'package:pdf/pdf.dart' as pdfgen;
 import 'package:pdf/widgets.dart' as pw;
 import 'package:pdf_document/pdf_document.dart' as documentPdf;
+import 'package:image/image.dart' as img;
 
 import '../../app/theme/app_colors.dart';
 import '../documents/data/local_document_store.dart';
 import 'data/pdf_tools_service.dart';
 import 'data/ocr_service.dart';
+import 'data/image_edit_service.dart';
 
 class ToolsScreen extends StatefulWidget {
   const ToolsScreen({super.key});
@@ -24,6 +26,7 @@ class _ToolsScreenState extends State<ToolsScreen> {
   final LocalDocumentStore _store = LocalDocumentStore();
   final PdfToolsService _pdfTools = PdfToolsService();
   final OcrService _ocr = OcrService();
+  final ImageEditService _imageEditor = ImageEditService();
   String? _working;
 
   bool get _busy => _working != null;
@@ -353,6 +356,187 @@ class _ToolsScreenState extends State<ToolsScreen> {
     });
   }
 
+  Future<void> _editImage() async {
+    await _run('Editing image', () async {
+      final selection = await FilePicker.pickFiles(
+        type: FileType.custom,
+        allowedExtensions: ['jpg', 'jpeg', 'png', 'webp', 'bmp'],
+      );
+      if (selection.isEmpty) return;
+      final original = await selection.first.readAsBytes();
+      if (original.isEmpty) throw StateError('The selected image is empty.');
+
+      var turns = 0;
+      var gray = false;
+      var blackWhite = false;
+      var crop = false;
+      var brightness = 1.0;
+      var contrast = 1.0;
+      final decoded = img.decodeImage(original);
+      if (decoded == null) throw FormatException('Unsupported image format.');
+      var resizeWidth = decoded.width;
+      var preview = _imageEditor.edit(original);
+      final saved = await showDialog<bool>(
+        context: context,
+        builder: (dialogContext) => StatefulBuilder(
+          builder: (context, setEditorState) {
+            void refresh() {
+              preview = _imageEditor.edit(
+                original,
+                quarterTurns: turns,
+                grayscale: gray,
+                blackAndWhite: blackWhite,
+                brightness: brightness,
+                contrast: contrast,
+                cropCenter: crop,
+                resizeWidth: resizeWidth == decoded.width ? null : resizeWidth,
+              );
+            }
+
+            return AlertDialog(
+              title: const Text('Image editor'),
+              content: SizedBox(
+                width: 420,
+                child: SingleChildScrollView(
+                  child: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Container(
+                        height: 220,
+                        width: double.infinity,
+                        alignment: Alignment.center,
+                        decoration: BoxDecoration(
+                          color: Theme.of(context).colorScheme.surfaceContainerHighest,
+                          borderRadius: BorderRadius.circular(14),
+                        ),
+                        child: Image.memory(preview, fit: BoxFit.contain),
+                      ),
+                      const SizedBox(height: 14),
+                      Wrap(
+                        spacing: 8,
+                        runSpacing: 8,
+                        children: [
+                          OutlinedButton.icon(
+                            onPressed: () => setEditorState(() {
+                              turns = (turns + 1) % 4;
+                              refresh();
+                            }),
+                            icon: const Icon(Icons.rotate_right),
+                            label: const Text('Rotate 90°'),
+                          ),
+                          FilterChip(
+                            label: const Text('Grayscale'),
+                            selected: gray,
+                            onSelected: (value) => setEditorState(() {
+                              gray = value;
+                              if (value) blackWhite = false;
+                              refresh();
+                            }),
+                          ),
+                          FilterChip(
+                            label: const Text('B&W scan'),
+                            selected: blackWhite,
+                            onSelected: (value) => setEditorState(() {
+                              blackWhite = value;
+                              if (value) gray = false;
+                              refresh();
+                            }),
+                          ),
+                          FilterChip(
+                            label: const Text('Center crop'),
+                            selected: crop,
+                            onSelected: (value) => setEditorState(() {
+                              crop = value;
+                              refresh();
+                            }),
+                          ),
+                        ],
+                      ),
+                      const SizedBox(height: 12),
+                      Text('Brightness · ${brightness.toStringAsFixed(2)}×'),
+                      Slider(
+                        value: brightness,
+                        min: 0.5,
+                        max: 1.5,
+                        onChanged: (value) => setEditorState(() {
+                          brightness = value;
+                          refresh();
+                        }),
+                      ),
+                      Text('Contrast · ${contrast.toStringAsFixed(2)}×'),
+                      Slider(
+                        value: contrast,
+                        min: 0.5,
+                        max: 1.5,
+                        onChanged: (value) => setEditorState(() {
+                          contrast = value;
+                          refresh();
+                        }),
+                      ),
+                      Text('Output width · $resizeWidth px'),
+                      Slider(
+                        value: resizeWidth.toDouble().clamp(256, 3000),
+                        min: 256,
+                        max: 3000,
+                        onChanged: (value) => setEditorState(() {
+                          resizeWidth = value.round();
+                          refresh();
+                        }),
+                      ),
+                      TextButton(
+                        onPressed: () => setEditorState(() {
+                          turns = 0;
+                          gray = false;
+                          blackWhite = false;
+                          crop = false;
+                          brightness = 1;
+                          contrast = 1;
+                          resizeWidth = decoded.width;
+                          refresh();
+                        }),
+                        child: const Text('Reset edits'),
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+              actions: [
+                TextButton(
+                  onPressed: () => Navigator.pop(dialogContext, false),
+                  child: const Text('Cancel'),
+                ),
+                FilledButton.icon(
+                  onPressed: () => Navigator.pop(dialogContext, true),
+                  icon: const Icon(Icons.save_outlined),
+                  label: const Text('Save copy'),
+                ),
+              ],
+            );
+          },
+        ),
+      );
+      if (saved != true) return;
+      final output = _imageEditor.edit(
+        original,
+        quarterTurns: turns,
+        grayscale: gray,
+        blackAndWhite: blackWhite,
+        brightness: brightness,
+        contrast: contrast,
+        cropCenter: crop,
+        resizeWidth: resizeWidth == decoded.width ? null : resizeWidth,
+      );
+      final name = 'Edited_${DateTime.now().millisecondsSinceEpoch}';
+      final document = await _store.saveGeneratedFile(
+        output,
+        name,
+        extension: 'png',
+      );
+      _success('Saved edited copy as ${document.name}. Original kept unchanged.');
+    });
+  }
+
   Future<void> _run(String label, Future<void> Function() action) async {
     if (_busy) return;
     setState(() => _working = label);
@@ -393,6 +577,7 @@ class _ToolsScreenState extends State<ToolsScreen> {
               ],
               const SizedBox(height: 26),
               _ToolSection(title: 'Convert', tools: [
+                _ToolData('Image editor', Icons.tune_rounded, 'Rotate, crop, adjust and export a copy', _editImage),
                 _ToolData('Images to PDF', Icons.picture_as_pdf_outlined, 'Create a PDF from images', _createPdfFromImages),
                 _ToolData('PDF to images', Icons.image_outlined, 'Export every page as PNG', _exportPdfImages),
               ]),
